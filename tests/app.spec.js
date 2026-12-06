@@ -174,23 +174,6 @@ test('planejamento semanal: sugere foco e atividades e grava em todas as aulas d
   expect(erros).toEqual([]);
 });
 
-test('beach tennis usa fundamentos e atividades próprios', async ({ page }) => {
-  await abrirComExemplo(page);
-  // os dados de exemplo só têm tênis: uma turma passa a ser de beach tennis para o teste
-  await page.waitForTimeout(400);
-  await page.evaluate(() => { const k = 'controleerp-v1', j = JSON.parse(localStorage.getItem(k)); const t = j.turmas.find(x => x.nome.includes('JUVENIL 1X QUA 18H')); t.nivel = '2. Beach Tennis - Desenvolvimento (N1)'; t.config = t.metod = 'Beach Tennis Juvenil'; j.planos = (j.planos || []).filter(x => x.turma !== t.id); localStorage.setItem(k, JSON.stringify(j)); });
-  await page.reload();
-  await ir(page, 'semana');
-  await page.locator('.semg section', { hasText: 'Beach' }).first().locator('[data-a=semAbrir]').click();
-  await expect(page.locator('[aria-label="Fundamento principal"] button').first()).toBeVisible();
-  const fund = await page.locator('[aria-label="Fundamento principal"] button').allTextContents();
-  expect(fund.join('|')).toContain('Tática de dupla');
-  expect(fund.join('|')).not.toContain('Forehand');
-  const atvs = await page.$$eval('.fase .atv b', b => b.map(x => x.textContent));
-  const db = await dados(page);
-  for (const n of atvs) expect(db.atividades.find(a => a.nome === n).modalidade).not.toBe('Tênis');
-});
-
 test('ciclo próprio do nível passa a valer no planejamento', async ({ page }) => {
   await abrirComExemplo(page);
   await ir(page, 'ciclo');
@@ -291,7 +274,7 @@ test('reposição oferece turmas do nível do aluno ou acima, com filtros', asyn
   expect(acima).toBeGreaterThanOrEqual(mesmo);
   // nenhuma turma de nível abaixo nem de outra modalidade
   const niveis = await page.$$eval('#raTab tbody tr td:nth-child(5)', t => t.map(x => x.textContent));
-  for (const n of niveis) expect(n).not.toMatch(/Laranja|Vermelh|Beach/);
+  for (const n of niveis) expect(n).not.toMatch(/Laranja|Vermelh/);
   // só turmas da mesma faixa (configuração) da turma do aluno
   await expect(page.locator('#mf p.small').first()).toContainText('Faixa:');
   const faixa = (await page.locator('#mf p.small').first().textContent()).match(/Faixa: (\w+)/)[1];
@@ -357,7 +340,6 @@ test('interessado: experimental, chamada, resultado e matrícula', async ({ page
   await page.fill('#f_nome', 'Lucas Teste');
   await page.fill('#f_nasc', `${new Date().getFullYear() - 12}-03-10`);
   await page.fill('#f_tel', '(11) 95555-3000');
-  await page.selectOption('#f_modal', 'Tênis');
   await page.click('#mf button.pri');
   await expect(aviso(page)).toContainText('Interessado salvo');
 
@@ -367,7 +349,7 @@ test('interessado: experimental, chamada, resultado e matrícula', async ({ page
   // só turmas de tênis da faixa juvenil
   const turmas = await page.$$eval('#exTab tbody tr td:nth-child(4)', t => t.map(x => x.textContent));
   expect(turmas.length).toBeGreaterThan(0);
-  for (const t of turmas) expect(t).not.toMatch(/ADULTO|BEACH|VERMELH|DELIVERY/);
+  for (const t of turmas) expect(t).not.toMatch(/ADULTO|VERMELH|DELIVERY/);
   await page.click('#mf button.pri');
   await expect(page.locator('#lmWa')).toHaveAttribute('href', /^https:\/\/wa\.me\/5511955553000\?text=/);
   await page.click('[data-x]');

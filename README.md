@@ -1,6 +1,6 @@
 # ControleERP
 
-Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, matrículas, financeiro e acompanhamento pedagógico, numa única página HTML.
+Sistema de gestão para escolas de tênis: cadastros, matrículas, financeiro e acompanhamento pedagógico, numa única página HTML.
 
 ## Funcionalidades
 
@@ -50,10 +50,10 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 **Planejamento semanal:** o educador monta um plano por nível e aplica a todas as aulas da semana de uma vez. A aula tem três partes (aquecimento, parte técnica e jogo) e um foco com fundamento principal (parte técnica) e secundário (aquecimento e jogo).
 - **Ciclo de fundamentos:** a coordenação define a ordem dos fundamentos semana a semana, com um padrão por modalidade e ciclos próprios por nível. O planejamento segue o ciclo e avisa quando um fundamento ficou sem aula, sugerindo recuperá-lo como secundário. Sem ciclo, o sistema sugere o fundamento menos trabalhado.
-- **Fundamentos por modalidade:** tênis (forehand, backhand, saque, devolução, voleio, smash e lob, deslocamento, tática e jogo) e beach tennis (saque, devolução, voleio, smash, lob, bandeja e fundo, deslocamento, tática de dupla). As atividades têm modalidade, nível e fundamentos, e as sugestões respeitam os três.
+- **Fundamentos do tênis:** forehand, backhand, saque, devolução, voleio, smash e lob, deslocamento, tática e jogo. As atividades têm nível e fundamentos, e as sugestões respeitam os dois.
 
 **Avaliações e boletim**
-- Habilidades por nível: lista do que o aluno precisa dominar em cada fundamento do nível. O sistema traz uma lista padrão para cada nível de tênis, beach tennis e delivery; a coordenação pode mudar a lista ou voltar ao padrão.
+- Habilidades por nível: lista do que o aluno precisa dominar em cada fundamento do nível. O sistema traz uma lista padrão para cada nível de tênis e delivery; a coordenação pode mudar a lista ou voltar ao padrão.
 - Escala de 3 pontos: Iniciando, Em desenvolvimento e Consolidado. A avaliação começa pela anterior do mesmo nível, então o educador só muda o que evoluiu.
 - Avaliação da turma em grade (alunos × habilidades), com um clique por célula; quem tem nível diferente da turma é avaliado individualmente.
 - Pronto para subir de nível: 80% das habilidades consolidadas e nenhuma em Iniciando. Os alunos prontos aparecem numa lista, e a secretaria promove com um clique.
