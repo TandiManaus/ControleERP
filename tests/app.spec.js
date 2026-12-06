@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { URL, abrirComExemplo, ir, aviso, dados, bancoEducador, bancoGestao } = require('./helpers');
 
-const TELAS = ['painel','quadras','indicadores','aulas-dadas','lgpd','interessados','experimentais','espera','conversao','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','habilidades','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
+const TELAS = ['painel','quadras','locacoes','indicadores','aulas-dadas','lgpd','interessados','experimentais','espera','conversao','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','habilidades','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
 
 test('todas as telas abrem sem erro e sem rolagem lateral', async ({ page }) => {
   const erros = await abrirComExemplo(page);
@@ -761,5 +761,54 @@ test('quadras: painel do dia, grade semanal, conflito bloqueado e cadastro de qu
   await expect(aviso(page)).toContainText('Quadras salvas');
   await expect(page.locator('.qw')).toContainText('Quadra Nova');
   expect((await dados(page)).modulos.some(m => (m.quadras || []).some(q => q.nome === 'Quadra Nova' && q.piso === 'Saibro'))).toBe(true);
+  expect(erros).toEqual([]);
+});
+
+test('locações avulsas: conflito com aula bloqueado, série semanal, pagamento e painel', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  const d = await dados(page);
+  const t = d.turmas.find(x => x.quadra && x.dias.includes(1) && !x.encerrada);
+  const hoje = new Date(); const seg = new Date(hoje); seg.setDate(hoje.getDate() + ((8 - hoje.getDay()) % 7 || 7));
+  const dia = new Date(seg.getTime() - seg.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  await ir(page, 'locacoes');
+  await expect(page.locator('#main h1')).toHaveText('Locações de quadra');
+  await page.click('.hd [data-a=locNova]');
+  await page.selectOption('#mf [name=quadra]', t.quadra);
+  await page.fill('#mf [name=data]', dia);
+  await page.fill('#mf [name=hIni]', t.hIni);
+  await page.fill('#mf [name=hFim]', t.hFim);
+  await page.dispatchEvent('#mf [name=hFim]', 'change');
+  await page.fill('#mf [name=nome]', 'Locatário Teste');
+  await expect(page.locator('#locInfo')).toContainText('Ocupada');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Quadra ocupada');
+  // horário livre, repetindo por 3 semanas
+  await page.fill('#mf [name=hIni]', '23:00');
+  await page.fill('#mf [name=hFim]', '23:59');
+  await page.dispatchEvent('#mf [name=hFim]', 'change');
+  await expect(page.locator('#locInfo')).toContainText('livre');
+  await page.selectOption('#mf [name=rep]', '3');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('3 locações reservadas');
+  let ls = (await dados(page)).locacoes.filter(l => l.nome === 'Locatário Teste');
+  expect(ls.length).toBe(3);
+  expect(new Set(ls.map(l => l.grupo)).size).toBe(1);
+  // aparece no painel de quadras
+  await ir(page, 'quadras');
+  await page.fill('[data-set="qd.d"]', dia);
+  await page.dispatchEvent('[data-set="qd.d"]', 'change');
+  await expect(page.locator('.qb.lc', { hasText: 'Locatário Teste' })).toBeVisible();
+  // registrar pagamento
+  await ir(page, 'locacoes');
+  await page.fill('[data-set="lc.m"]', dia.slice(0, 7));
+  await page.dispatchEvent('[data-set="lc.m"]', 'change');
+  const id = ls.sort((a, b) => a.data.localeCompare(b.data))[0].id;
+  await page.click(`[data-a=locPagar][data-id="${id}"]`);
+  await page.selectOption('#mf [name=forma]', 'Pix');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Pagamento registrado');
+  ls = (await dados(page)).locacoes;
+  const pg = ls.find(l => l.id === id);
+  expect(pg.status).toBe('Paga'); expect(pg.forma).toBe('Pix');
   expect(erros).toEqual([]);
 });

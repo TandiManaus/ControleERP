@@ -23,7 +23,7 @@ const dados = async page => { await page.waitForTimeout(400); return page.evalua
  */
 function bancoEducador(store) {
   return ({ store }) => {
-    const LER = new Set(['unidade','modulos','educadores','turmas','alunos','contratos','calendario','eventos','atividades','objetivos','planos','frequencias','progressoes']);
+    const LER = new Set(['unidade','modulos','educadores','turmas','alunos','contratos','calendario','eventos','atividades','objetivos','locacoes','planos','frequencias','progressoes']);
     const GRAVAR = new Set(['planos','frequencias','progressoes','usuarios']);
     const S = {}; for (const [c, arr] of Object.entries(store)) if (c !== 'log') S[c] = new Map(arr.map(r => [r.id, r]));
     window.__gravados = []; window.__negados = [];
@@ -52,7 +52,7 @@ function bancoEducador(store) {
  */
 function bancoGestao(store, opts) {
   return ({ store, opts }) => {
-    const REGRAS = [['', 'admin', 'admin'], ['unidade', 'interact', 'admin'], ['modulos', 'interact', 'admin'], ['educadores', 'interact', 'admin'], ['turmas', 'interact', 'admin'], ['alunos', 'interact', 'admin'], ['contratos', 'interact', 'admin'], ['calendario', 'interact', 'admin'], ['eventos', 'interact', 'admin'], ['atividades', 'interact', 'admin'], ['objetivos', 'interact', 'admin'], ['planos', 'interact', 'interact'], ['frequencias', 'interact', 'interact'], ['progressoes', 'interact', 'interact'], ['remuneracao', 'owner', 'owner'], ['remu', 'owner', 'owner'], ['remu/{self}', 'admin', 'owner'], ['perfis', 'admin', 'owner'], ['perfis/{self}', 'interact', 'owner'], ['usuarios', 'owner', 'owner'], ['usuarios/{self}', 'interact', 'interact'], ['log', 'admin', 'admin'], ['log/{self}', 'interact', 'interact']];
+    const REGRAS = [['', 'admin', 'admin'], ['unidade', 'interact', 'admin'], ['modulos', 'interact', 'admin'], ['educadores', 'interact', 'admin'], ['turmas', 'interact', 'admin'], ['alunos', 'interact', 'admin'], ['contratos', 'interact', 'admin'], ['calendario', 'interact', 'admin'], ['eventos', 'interact', 'admin'], ['atividades', 'interact', 'admin'], ['objetivos', 'interact', 'admin'], ['locacoes', 'interact', 'admin'], ['planos', 'interact', 'interact'], ['frequencias', 'interact', 'interact'], ['progressoes', 'interact', 'interact'], ['remuneracao', 'owner', 'owner'], ['remu', 'owner', 'owner'], ['remu/{self}', 'admin', 'owner'], ['perfis', 'admin', 'owner'], ['perfis/{self}', 'interact', 'owner'], ['usuarios', 'owner', 'owner'], ['usuarios/{self}', 'interact', 'interact'], ['log', 'admin', 'admin'], ['log/{self}', 'interact', 'interact']];
     const N = { view: 1, interact: 2, admin: 3, owner: 4 }, eu = { proprietario: 4, editor: 3, colaborador: 2 }[opts.nivel], uid = opts.uid;
     const regra = (c, id) => REGRAS.find(r => id && id === uid && r[0] === c + '/{self}') || REGRAS.find(r => r[0] === c) || REGRAS[0];
     const pode = (c, id, w) => eu >= N[regra(c, id)[w ? 2 : 1]];
