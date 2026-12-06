@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { URL, abrirComExemplo, ir, aviso, dados, bancoEducador } = require('./helpers');
 
-const TELAS = ['painel','semana','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','progressoes','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
+const TELAS = ['painel','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','progressoes','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
 
 test('todas as telas abrem sem erro e sem rolagem lateral', async ({ page }) => {
   const erros = await abrirComExemplo(page);
@@ -149,11 +149,13 @@ test('planejamento semanal: sugere foco e atividades e grava em todas as aulas d
   await ir(page, 'semana');
   await page.click('[data-a=semAbrir].pri >> nth=0');
   // foco sugerido = fundamentos com menos aulas nas últimas 8 semanas
-  await expect(page.locator('button.fz.on').first()).toBeVisible();
-  const foco = await page.locator('button.fz.on').allTextContents();
-  expect(foco.length).toBeGreaterThan(0);
-  for (const f of foco) expect(f).toContain('sugerido');
+  // foco vem do ciclo da coordenação: um principal e um secundário
+  const pri = page.locator('[aria-label="Fundamento principal"] .on');
+  await expect(pri).toHaveCount(1);
+  await expect(pri).toContainText('ciclo');
+  await expect(page.locator('[aria-label="Fundamento secundário"] .on')).toHaveCount(1);
   // cada parte da aula vem preenchida
+  await expect(page.locator('.fase')).toHaveCount(3);
   for (const fase of ['Aquecimento', 'Parte técnica', 'Jogo']) {
     await expect(page.locator('.fase', { hasText: fase }).locator('.atv').first()).toBeVisible();
   }
@@ -166,5 +168,32 @@ test('planejamento semanal: sugere foco e atividades e grava em todas as aulas d
   await expect(aviso(page)).toContainText('Plano salvo em ' + n);
   const planos = (await dados(page)).planos.filter(p => p.fases && p.foco && p.atividades.length >= 3);
   expect(planos.length).toBeGreaterThanOrEqual(n);
+  expect(planos.every(p => p.principal === p.foco[0])).toBe(true);
   expect(erros).toEqual([]);
+});
+
+test('beach tennis usa fundamentos e atividades próprios', async ({ page }) => {
+  await abrirComExemplo(page);
+  await ir(page, 'semana');
+  await page.locator('.semg section', { hasText: 'Beach' }).first().locator('[data-a=semAbrir]').click();
+  await expect(page.locator('[aria-label="Fundamento principal"] button').first()).toBeVisible();
+  const fund = await page.locator('[aria-label="Fundamento principal"] button').allTextContents();
+  expect(fund.join('|')).toContain('Tática de dupla');
+  expect(fund.join('|')).not.toContain('Forehand');
+  const atvs = await page.$$eval('.fase .atv b', b => b.map(x => x.textContent));
+  const db = await dados(page);
+  for (const n of atvs) expect(db.atividades.find(a => a.nome === n).modalidade).not.toBe('Tênis');
+});
+
+test('ciclo próprio do nível passa a valer no planejamento', async ({ page }) => {
+  await abrirComExemplo(page);
+  await ir(page, 'ciclo');
+  await page.selectOption('#ciK', '3. Tênis - Laranja');
+  await expect(page.locator('#main')).toContainText('segue o padrão do tênis');
+  await page.selectOption('[data-ci=n]', '4');
+  await page.click('[data-a=ciAuto]');
+  await page.click('[data-a=ciSave]');
+  await expect(aviso(page)).toContainText('Ciclo salvo');
+  await ir(page, 'semana');
+  await expect(page.locator('.semg section', { hasText: 'Laranja' })).toContainText('Ciclo do nível');
 });

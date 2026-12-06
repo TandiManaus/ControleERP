@@ -27,7 +27,9 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 **Pedagógico:** planejamento semanal por nível, planos de aula (com pendências e modelos), objetivos, banco de atividades por fundamento, fichas de frequência (P/A/F) e registros de progressão.
 
-**Planejamento semanal:** o educador monta um plano por nível e aplica a todas as aulas da semana de uma vez. O sistema mostra quantas aulas trabalharam cada fundamento (forehand, backhand, saque, devolução, voleio, smash e lob, deslocamento, tática e jogo) nas últimas 8 semanas, sugere como foco os menos trabalhados e já monta a aula em aquecimento, parte técnica, jogo e desafio de casa, com atividades do nível que não foram usadas nas últimas 2 semanas.
+**Planejamento semanal:** o educador monta um plano por nível e aplica a todas as aulas da semana de uma vez. A aula tem três partes (aquecimento, parte técnica e jogo) e um foco com fundamento principal (parte técnica) e secundário (aquecimento e jogo).
+- **Ciclo de fundamentos:** a coordenação define a ordem dos fundamentos semana a semana, com um padrão por modalidade e ciclos próprios por nível. O planejamento segue o ciclo e avisa quando um fundamento ficou sem aula, sugerindo recuperá-lo como secundário. Sem ciclo, o sistema sugere o fundamento menos trabalhado.
+- **Fundamentos por modalidade:** tênis (forehand, backhand, saque, devolução, voleio, smash e lob, deslocamento, tática e jogo) e beach tennis (saque, devolução, voleio, smash, lob, bandeja e fundo, deslocamento, tática de dupla). As atividades têm modalidade, nível e fundamentos, e as sugestões respeitam os três.
 
 **Agenda:** calendário (feriados não contam como aula), eventos com inscritos.
 
