@@ -176,6 +176,10 @@ test('planejamento semanal: sugere foco e atividades e grava em todas as aulas d
 
 test('beach tennis usa fundamentos e atividades próprios', async ({ page }) => {
   await abrirComExemplo(page);
+  // os dados de exemplo só têm tênis: uma turma passa a ser de beach tennis para o teste
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { const k = 'controleerp-v1', j = JSON.parse(localStorage.getItem(k)); const t = j.turmas.find(x => x.nome.includes('JUVENIL 1X QUA 18H')); t.nivel = '2. Beach Tennis - Desenvolvimento (N1)'; t.config = t.metod = 'Beach Tennis Juvenil'; j.planos = (j.planos || []).filter(x => x.turma !== t.id); localStorage.setItem(k, JSON.stringify(j)); });
+  await page.reload();
   await ir(page, 'semana');
   await page.locator('.semg section', { hasText: 'Beach' }).first().locator('[data-a=semAbrir]').click();
   await expect(page.locator('[aria-label="Fundamento principal"] button').first()).toBeVisible();
@@ -862,5 +866,48 @@ test('quadras: tipo de uso, cancelar aula com motivo e alugar o horário liberad
   await page.click(`.qb[data-t="${t.id}"]`);
   await page.click('[data-qa=desfazer]');
   await expect(aviso(page)).toContainText('alugado');
+  expect(erros).toEqual([]);
+});
+
+test('calendário de módulo: datas da semana e reserva de locação no espaço vazio', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  const d = await dados(page);
+  const pn = d.modulos.find(m => m.nome === 'Ponta Negra');
+  await ir(page, 'calmod');
+  await page.selectOption('#cmMod', pn.id);
+  const antes = await page.locator('.wk .dh small').first().innerText();
+  await page.click('[data-a=cmSem][data-n="1"]');
+  await expect(page.locator('.wk .dh small').first()).not.toHaveText(antes);
+  const cab = await page.$$eval('.wk .dh', x => x.map(y => y.innerText));
+  expect(cab).toHaveLength(6);
+  for (const c of cab) expect(c).toMatch(/\d{2}\/\d{2}/);
+  const cel = page.locator('.wk .wv:empty').first();
+  const [dia, hora] = await cel.evaluate(e => [e.dataset.d, e.dataset.h]);
+  await cel.click();
+  await expect(page.locator('#mf [name=data]')).toHaveValue(dia);
+  await expect(page.locator('#mf [name=hIni]')).toHaveValue(hora);
+  await expect(page.locator('#locInfo')).toContainText('livre');
+  await page.fill('#mf [name=nome]', 'Reserva Calendário');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Locação reservada');
+  await expect(page.locator('.wk .cl.lc', { hasText: 'Reserva' })).toBeVisible();
+  expect(erros).toEqual([]);
+});
+
+test('backup: apagar tudo e recarregar o exemplo exige confirmação e troca os locais antigos', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { const k = 'controleerp-v1', j = JSON.parse(localStorage.getItem(k)); j.modulos[0].nome = 'Sede Centro'; localStorage.setItem(k, JSON.stringify(j)); });
+  await page.reload();
+  await ir(page, 'backup');
+  await page.click('[data-a=seedReset]');
+  await page.click('#mf button.warn');
+  await expect(aviso(page)).toContainText('APAGAR');
+  await page.fill('#mf [name=cf]', 'APAGAR');
+  await page.click('#mf button.warn');
+  await expect(page).toHaveURL(/#painel/);
+  const d = await dados(page);
+  expect(d.modulos.map(m => m.nome)).not.toContain('Sede Centro');
+  expect(d.modulos.map(m => m.nome)).toEqual(expect.arrayContaining(['Ponta Negra', 'ALOF']));
   expect(erros).toEqual([]);
 });
