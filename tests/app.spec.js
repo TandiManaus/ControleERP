@@ -812,3 +812,55 @@ test('locações avulsas: conflito com aula bloqueado, série semanal, pagamento
   expect(pg.status).toBe('Paga'); expect(pg.forma).toBe('Pix');
   expect(erros).toEqual([]);
 });
+
+test('quadras: tipo de uso, cancelar aula com motivo e alugar o horário liberado', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  const d = await dados(page);
+  const pn = d.modulos.find(m => m.nome === 'Ponta Negra');
+  const t = d.turmas.find(x => !x.encerrada && x.quadra === pn.quadras[0].id && x.dias.length);
+  // próxima data de aula da turma
+  let dia = '';
+  for (let i = 1; i <= 14 && !dia; i++) { const x = new Date(); x.setDate(x.getDate() + i); const iso = new Date(x.getTime() - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); if (t.dias.includes(x.getDay()) && !d.frequencias.some(f => f.id === t.id + '_' + iso)) dia = iso; }
+  // Guga passa a ser só de aulas
+  await ir(page, 'quadras');
+  await page.click('[data-a=qdGerir]');
+  await page.selectOption('#mf [name=mod]', pn.id);
+  await page.locator('[data-qu]').first().selectOption('aulas');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Quadras salvas');
+  // locação fora de aula cancelada é recusada
+  await page.click('.hd [data-a=locNova]');
+  await page.selectOption('#mf [name=quadra]', t.quadra);
+  await page.fill('#mf [name=data]', dia);
+  await page.fill('#mf [name=hIni]', t.hIni);
+  await page.fill('#mf [name=hFim]', t.hFim);
+  await page.dispatchEvent('#mf [name=hFim]', 'change');
+  await page.fill('#mf [name=nome]', 'Cliente Avulso');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Quadra ocupada');
+  await page.click('#mf [data-n]');
+  // cancelar a aula pelo painel, com motivo obrigatório
+  await page.fill('[data-set="qd.d"]', dia);
+  await page.dispatchEvent('[data-set="qd.d"]', 'change');
+  await page.click(`.qb[data-t="${t.id}"]`);
+  await page.click('[data-qa=cancelar]');
+  await expect(aviso(page)).toContainText('motivo');
+  await page.fill('#mf [name=motivo]', 'Professor em curso');
+  await page.click('[data-qa=cancelar]');
+  await expect(aviso(page)).toContainText('Aula cancelada');
+  const f = (await dados(page)).frequencias.find(x => x.id === t.id + '_' + dia);
+  expect(f.semAula).toBe(true); expect(f.motivo).toBe('Professor em curso');
+  // alugar o horário liberado
+  await page.click('[data-qa=alugar]');
+  await expect(page.locator('#locInfo')).toContainText('aula cancelada');
+  await page.fill('#mf [name=nome]', 'Cliente Avulso');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Locação reservada');
+  const l = (await dados(page)).locacoes.find(x => x.nome === 'Cliente Avulso');
+  expect(l.aulaCanc).toBe(t.id); expect(l.hIni).toBe(t.hIni); expect(l.hFim).toBe(t.hFim);
+  // não dá para desfazer o cancelamento com o horário alugado
+  await page.click(`.qb[data-t="${t.id}"]`);
+  await page.click('[data-qa=desfazer]');
+  await expect(aviso(page)).toContainText('alugado');
+  expect(erros).toEqual([]);
+});
