@@ -11,7 +11,7 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 - Módulos (locais de aula), convênios (descontos), educadores
 - Clientes contratantes, com ficha de alunos, contratos e cobranças
 - Alunos ativos e inativos, com ficha própria (turma, presença, atraso, progressão)
-- Turmas com horários, vagas e níveis; replicação para o ano seguinte; calendário por módulo
+- Turmas com horários, vagas e níveis; replicação para o ano seguinte com reajuste percentual de valores; calendário por módulo
 
 **Contratos:** matrícula, rematrícula, contrato de evento e troca de turma. As cobranças são geradas automaticamente com desconto de convênio, de 2º filho e mensalidade proporcional. O texto do contrato é configurável.
 
@@ -19,6 +19,7 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 - Cobranças com filtros, baixa manual, recibo, ficha de cobrança e cobrança avulsa/delivery
 - Lotes de boletos com remessa em CSV
 - Importação de retorno bancário (CSV simples: `nosso número;dd/mm/aaaa;valor`) com baixa automática
+- Cobrança de inadimplentes: mensagem pronta (WhatsApp, e-mail ou cópia), modelo configurável por unidade e histórico de contatos por cliente
 - Declaração anual de quitação de débitos (Lei 12.007/2009)
 - Relatórios: faturamento, pagamentos recebidos e a receber, com exportação CSV
 
@@ -51,6 +52,18 @@ Clientes (CPF, endereço), cobranças, lotes, retornos, convênios e relatórios
 Abra `index.html` no navegador. Fora do Claude, os dados ficam no `localStorage` do navegador (modo local). Publicado como artefato no claude.ai, usa o banco de dados compartilhado do artefato, e todos com acesso de Colaborador veem os mesmos dados.
 
 Na primeira abertura, escolha **Carregar dados de exemplo** (escola fictícia) ou **Cadastrar unidade** para começar do zero.
+
+## Testes automatizados
+
+Os testes abrem o sistema num navegador (Playwright) e conferem todas as telas e os fluxos principais: matrícula, baixa, mensalidade proporcional, bloqueio de exclusões, CPF, cancelamento de contrato, auditoria, backup, cobrança de inadimplentes, reajuste e o perfil de educador. Eles rodam no GitHub a cada alteração (aba Actions).
+
+Para rodar no seu computador:
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+```
 
 ## Limitações
 
