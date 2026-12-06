@@ -27,6 +27,13 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 **Pedagógico:** planejamento semanal por nível, planos de aula (com pendências e modelos), objetivos, banco de atividades por fundamento, fichas de frequência (P/A/F) e registros de progressão.
 
+**Frequência e reposições**
+- Chamada do dia: aulas do dia com a situação de cada chamada e a lista de chamadas atrasadas dos últimos 7 dias. Todos começam como presentes, com botão "Todos presentes" e contagem ao vivo.
+- Presença (P), atraso (A), falta (F) e falta justificada (J, com o motivo).
+- Reposição: falta justificada e aula cancelada geram crédito (prazo padrão de 60 dias, ajustável na unidade), agendado numa turma do mesmo nível com vaga. O aluno de reposição aparece na chamada da aula escolhida; se faltar, perde o crédito.
+- Cancelar aulas (chuva, quadra interditada) por período, local e horário, gerando reposição para todos os alunos.
+- Alunos faltosos: 2 faltas seguidas sem justificativa ou presença abaixo de 75% no mês. A secretaria envia mensagem pronta ao responsável (WhatsApp) e registra o contato.
+
 **Planejamento semanal:** o educador monta um plano por nível e aplica a todas as aulas da semana de uma vez. A aula tem três partes (aquecimento, parte técnica e jogo) e um foco com fundamento principal (parte técnica) e secundário (aquecimento e jogo).
 - **Ciclo de fundamentos:** a coordenação define a ordem dos fundamentos semana a semana, com um padrão por modalidade e ciclos próprios por nível. O planejamento segue o ciclo e avisa quando um fundamento ficou sem aula, sugerindo recuperá-lo como secundário. Sem ciclo, o sistema sugere o fundamento menos trabalhado.
 - **Fundamentos por modalidade:** tênis (forehand, backhand, saque, devolução, voleio, smash e lob, deslocamento, tática e jogo) e beach tennis (saque, devolução, voleio, smash, lob, bandeja e fundo, deslocamento, tática de dupla). As atividades têm modalidade, nível e fundamentos, e as sugestões respeitam os três.

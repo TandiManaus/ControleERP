@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { URL, abrirComExemplo, ir, aviso, dados, bancoEducador } = require('./helpers');
 
-const TELAS = ['painel','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','progressoes','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
+const TELAS = ['painel','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
 
 test('todas as telas abrem sem erro e sem rolagem lateral', async ({ page }) => {
   const erros = await abrirComExemplo(page);
@@ -135,10 +135,12 @@ test('perfil educador: sem financeiro e só grava o pedagógico', async ({ brows
   await expect(page.locator('#main')).toContainText('restrita');
   await ir(page, 'turmas');
   await expect(page.locator('#main [data-a=edit]')).toHaveCount(0);
-  await ir(page, 'frequencia');
+  await ir(page, 'freq-turmas');
   await page.click('[data-a=frNova][data-t] >> nth=0');
   await page.click('#mf button.pri');
-  await expect(aviso(page)).toContainText('Ficha salva');
+  await expect(aviso(page)).toContainText('Chamada salva');
+  await ir(page, 'faltosos');
+  await expect(page.locator('#main')).toContainText('restrita');
   expect(await page.evaluate(() => window.__negados)).toEqual([]);
   expect(erros).toEqual([]);
   await ctx.close();
@@ -196,4 +198,71 @@ test('ciclo próprio do nível passa a valer no planejamento', async ({ page }) 
   await expect(aviso(page)).toContainText('Ciclo salvo');
   await ir(page, 'semana');
   await expect(page.locator('.semg section', { hasText: 'Laranja' })).toContainText('Ciclo do nível');
+});
+
+test('chamada com falta justificada gera reposição que pode ser agendada', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  const tid = (await dados(page)).contratos.find(k => k.situacao === 'Assinado' && k.turma).turma;
+  await ir(page, 'freq-turmas');
+  await page.click(`[data-a=frNova][data-t="${tid}"]`);
+  await expect(page.locator('#frSum')).toContainText('0 faltas');
+  await expect(page.locator('#frMotW')).toBeHidden();
+  await page.locator('#frList .frrow').first().locator('label.J').click();
+  await page.locator('#frList .jus').first().fill('Atestado médico');
+  await expect(page.locator('#frSum')).toContainText('1 justificadas');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Chamada salva');
+
+  await ir(page, 'reposicoes');
+  const n = await page.locator('[data-a=repAgendar]').count();
+  expect(n).toBeGreaterThan(0);
+  let agendou = false;
+  for (let i = 0; i < n && !agendou; i++) {
+    await page.locator('[data-a=repAgendar]').nth(i).click();
+    if (await page.locator('#mf [name=op]:checked').count()) {
+      await page.click('#mf button.pri');
+      await expect(aviso(page)).toContainText('Reposição agendada');
+      agendou = true;
+    } else await page.click('[data-x]');
+  }
+  expect(agendou).toBe(true);
+  const f = (await dados(page)).frequencias.find(x => x.rep && Object.keys(x.rep).length);
+  // o aluno de reposição aparece na chamada da aula escolhida, sem a opção J
+  await ir(page, 'frequencia');
+  await page.fill('[data-set="fr.d"]', f.data);
+  await page.dispatchEvent('[data-set="fr.d"]', 'change');
+  await page.click(`[data-a=frNova][data-t="${f.turma}"]`);
+  const conv = page.locator('#frList .frrow', { hasText: 'reposição' });
+  await expect(conv).toHaveCount(1);
+  await expect(conv.locator('label.J')).toHaveCount(0);
+  expect(erros).toEqual([]);
+});
+
+test('cancelar aulas por chuva gera reposição para todos', async ({ page }) => {
+  await abrirComExemplo(page);
+  await ir(page, 'frequencia');
+  await page.click('[data-a=frCancelar]');
+  const amanha = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); });
+  await page.fill('#mf [name=a]', amanha);
+  await page.fill('#mf [name=b]', amanha);
+  await page.dispatchEvent('#mf [name=b]', 'change');
+  await page.fill('#mf [name=motivo]', 'Chuva');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('créditos de reposição gerados');
+  const canc = (await dados(page)).frequencias.filter(f => f.semAula && f.data === amanha);
+  expect(canc.length).toBeGreaterThan(0);
+  await ir(page, 'reposicoes');
+  await expect(page.locator('#main tbody')).toContainText('Aula cancelada (Chuva)');
+});
+
+test('alunos faltosos: contato registrado tira o aluno da lista', async ({ page }) => {
+  await abrirComExemplo(page);
+  await ir(page, 'faltosos');
+  const antes = await page.locator('[data-a=faltaContato]').count();
+  expect(antes).toBeGreaterThan(0);
+  await page.locator('[data-a=faltaContato]').first().click();
+  await expect(page.locator('#flWa')).toHaveAttribute('href', /^https:\/\/wa\.me\/55\d{10,11}\?text=/);
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Contato registrado');
+  await expect(page.locator('[data-a=faltaContato]')).toHaveCount(antes - 1);
 });
