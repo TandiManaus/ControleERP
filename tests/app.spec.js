@@ -608,46 +608,122 @@ test('LGPD: termo, registro de consentimento, sem foto na chamada e anonimizaç�
   expect(erros).toEqual([]);
 });
 
-test('valores de hora-aula: só o Administrador vê; a secretaria não lê a coleção', async ({ browser }) => {
+async function abrirComo(browser, store, opts, rota = 'aulas-dadas') {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(bancoGestao(store, opts), { store, opts });
+  const page = await ctx.newPage();
+  const erros = []; page.on('pageerror', e => erros.push(e.message));
+  await page.goto(URL);
+  await expect(page.locator('#main h1')).toBeVisible();
+  await expect(page.locator('#uniName')).toContainText('·');
+  await ir(page, rota);
+  return { ctx, page, erros };
+}
+async function baseGestao(browser) {
   const base = await browser.newPage();
   await abrirComExemplo(base);
   const store = await dados(base);
   await base.close();
+  store.usuarios = [{ id: 'u_sec', nivel: 'editor', nome: 'Sônia Secretária', visto: '2026-12-01' }, { id: 'u_fin', nivel: 'editor', nome: 'Fábio Financeiro', visto: '2026-12-02' }, { id: 'u_prof', nivel: 'colaborador', nome: 'Paula Professora', visto: '2026-12-03' }];
+  store.perfis = []; store.remu = [];
+  return store;
+}
+
+test('valores de hora-aula: a Secretaria não vê nem lê do servidor', async ({ browser }) => {
+  const store = await baseGestao(browser);
   expect(store.remuneracao.length).toBeGreaterThan(0);
-
-  const abrir = async dono => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await ctx.addInitScript(bancoGestao(store, dono), { store, dono });
-    const page = await ctx.newPage();
-    const erros = []; page.on('pageerror', e => erros.push(e.message));
-    await page.goto(URL);
-    await expect(page.locator('#main h1')).toBeVisible();
-    await ir(page, 'aulas-dadas');
-    await expect(page.locator('#main table')).toBeVisible();
-    return { ctx, page, erros };
-  };
-
-  // Secretaria (Editor): contagem de aulas sem valores
-  const sec = await abrir(false);
+  const sec = await abrirComo(browser, store, { nivel: 'editor', uid: 'u_sec' });
+  await expect(sec.page.locator('#uniName')).toContainText('Secretaria');
+  await expect(sec.page.locator('#main table')).toBeVisible();
   await expect(sec.page.locator('#main thead')).toContainText('Horas dadas');
   await expect(sec.page.locator('#main thead')).not.toContainText('Valor da hora');
   await expect(sec.page.locator('#main thead')).not.toContainText('A pagar');
-  await expect(sec.page.locator('[data-vh]')).toHaveCount(0);
   await expect(sec.page.locator('#main')).not.toContainText('R$');
   await sec.page.locator('[data-a=adExtrato]').first().click();
   await expect(sec.page.locator('#mf')).toContainText('Aulas dadas');
   await expect(sec.page.locator('#mf')).not.toContainText('Valor da hora');
-  expect(await sec.page.evaluate(() => window.__lidos)).not.toContain('remuneracao');
+  const lidos = await sec.page.evaluate(() => window.__lidos);
+  expect(lidos).not.toContain('remuneracao');
+  expect(lidos.filter(x => x.startsWith('remu'))).toEqual([]);
   expect(await sec.page.evaluate(() => window.__negados)).toEqual([]);
+  // não vê a tela de perfis
+  expect((await sec.page.locator('#nav a').allTextContents()).join('|')).not.toContain('Usuários e perfis');
+  await ir(sec.page, 'usuarios');
+  await expect(sec.page.locator('#main')).toContainText('restrita ao proprietário');
   expect(sec.erros).toEqual([]);
   await sec.ctx.close();
+});
 
-  // Administrador (proprietário): vê e altera os valores
-  const adm = await abrir(true);
+test('Proprietário define perfis; Administrador vê os valores e perde ao voltar para Secretaria', async ({ browser }) => {
+  const store = await baseGestao(browser);
+  const dono = await abrirComo(browser, store, { nivel: 'proprietario', uid: 'u_dono' }, 'usuarios');
+  const p = dono.page;
+  await expect(p.locator('#main h1')).toHaveText('Usuários e perfis');
+  const linha = n => p.locator('#main tbody tr', { hasText: n });
+  await expect(linha('Sônia').locator('select')).toHaveValue('Secretaria');
+  await expect(linha('Paula').locator('select')).toHaveCount(0);
+  await expect(linha('Paula')).toContainText('Educador');
+  await linha('Sônia').locator('select').selectOption('Administrador');
+  await expect(aviso(p)).toContainText('Administrador');
+  let S = await p.evaluate(() => ({ perfis: [...window.__S.perfis.values()], remu: [...(window.__S.remu || new Map()).values()], negados: window.__negados }));
+  expect(S.negados).toEqual([]);
+  expect(S.perfis.find(x => x.id === 'u_sec').perfil).toBe('Administrador');
+  const copia = S.remu.find(x => x.id === 'u_sec');
+  expect(Object.keys(copia.valores).length).toBe(store.remuneracao.length);
+  // proprietário altera um valor: a cópia do Administrador acompanha
+  await ir(p, 'aulas-dadas');
+  const vh = p.locator('[data-vh]').first();
+  const eid = await vh.getAttribute('data-vh');
+  await vh.fill('123');
+  await vh.dispatchEvent('change');
+  await expect.poll(() => p.evaluate(e => window.__S.remu.get('u_sec').valores[e], eid)).toBe(123);
+  const estado = await p.evaluate(() => Object.fromEntries(Object.entries(window.__S).map(([c, m]) => [c, [...m.values()]])));
+  await dono.ctx.close();
+
+  // Administrador (Editor com perfil Administrador): vê os valores, não altera
+  const adm = await abrirComo(browser, estado, { nivel: 'editor', uid: 'u_sec' });
+  await expect(adm.page.locator('#uniName')).toContainText('Administrador');
   await expect(adm.page.locator('#main thead')).toContainText('Valor da hora');
   await expect(adm.page.locator('#main thead')).toContainText('A pagar');
-  await expect(adm.page.locator('[data-vh]').first()).toHaveValue(String(store.remuneracao.find(r => r.id === store.educadores.slice().sort((a, b) => a.nome.localeCompare(b.nome))[0].id).valorHora));
-  expect(await adm.page.evaluate(() => window.__lidos)).toContain('remuneracao');
+  await expect(adm.page.locator('[data-vh]')).toHaveCount(0);
+  await expect(adm.page.locator('#main')).toContainText('R$ 123,00');
+  expect(await adm.page.evaluate(() => window.__lidos)).toContain('remu/u_sec');
+  expect(await adm.page.evaluate(() => window.__negados)).toEqual([]);
   expect(adm.erros).toEqual([]);
   await adm.ctx.close();
+
+  // Outro Editor sem perfil definido não consegue ler a cópia de ninguém
+  const fin = await abrirComo(browser, estado, { nivel: 'editor', uid: 'u_fin' });
+  await expect(fin.page.locator('#main thead')).not.toContainText('Valor da hora');
+  const negado = await fin.page.evaluate(() => window.claude.use('db').then(db => db.collection('remu').doc('u_sec').get().then(() => 'leu', e => e.code)));
+  expect(negado).toBe('permission_denied');
+  await fin.ctx.close();
+
+  // Proprietário volta o perfil para Secretaria: a cópia é apagada
+  const dono2 = await abrirComo(browser, estado, { nivel: 'proprietario', uid: 'u_dono' }, 'usuarios');
+  await dono2.page.locator('#main tbody tr', { hasText: 'Sônia' }).locator('select').selectOption('Secretaria');
+  await expect(aviso(dono2.page)).toContainText('Secretaria');
+  await expect.poll(() => dono2.page.evaluate(() => window.__S.remu.has('u_sec'))).toBe(false);
+  await dono2.ctx.close();
+});
+
+test('Editor com perfil Educador vê só o pedagógico', async ({ browser }) => {
+  const store = await baseGestao(browser);
+  store.perfis = [{ id: 'u_sec', perfil: 'Educador' }];
+  const ed = await abrirComo(browser, store, { nivel: 'editor', uid: 'u_sec' }, 'painel');
+  await expect(ed.page.locator('#uniName')).toContainText('Educador');
+  const menu = (await ed.page.locator('#nav a').allTextContents()).join('|');
+  for (const proibido of ['Cobranças', 'Clientes', 'Aulas dadas', 'Usuários e perfis']) expect(menu).not.toContain(proibido);
+  expect(menu).toContain('Frequência');
+  await ed.ctx.close();
+});
+
+test('ao abrir, o Proprietário atualiza as cópias de valores dos Administradores', async ({ browser }) => {
+  const store = await baseGestao(browser);
+  store.perfis = [{ id: 'u_sec', perfil: 'Administrador' }];
+  store.remu = [{ id: 'u_fin', valores: { x: 1 } }];
+  const dono = await abrirComo(browser, store, { nivel: 'proprietario', uid: 'u_dono' }, 'usuarios');
+  await expect.poll(() => dono.page.evaluate(() => [...window.__S.remu.keys()].join(','))).toBe('u_sec');
+  expect(await dono.page.evaluate(() => Object.keys(window.__S.remu.get('u_sec').valores).length)).toBe(store.remuneracao.length);
+  await dono.ctx.close();
 });

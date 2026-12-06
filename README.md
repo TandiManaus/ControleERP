@@ -58,7 +58,7 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 **Aulas dadas e substituições**
 - A chamada registra o professor da aula (o titular vem preenchido) e o motivo quando é substituição. O botão Substituto, na lista de aulas do dia, registra a troca antes da aula, e a aula aparece na chamada do substituto.
-- Aulas dadas (secretaria): por mês e educador, aulas com chamada feita, substituições feitas e recebidas, canceladas, sem chamada e horas. Extrato por educador para conferência e assinatura, e CSV. O valor da hora-aula e o total a pagar aparecem só para o Administrador (proprietário da página): ficam numa coleção que o servidor só entrega a ele.
+- Aulas dadas (secretaria): por mês e educador, aulas com chamada feita, substituições feitas e recebidas, canceladas, sem chamada e horas. Extrato por educador para conferência e assinatura, e CSV. O valor da hora-aula e o total a pagar aparecem só para o Proprietário e para quem ele der o perfil Administrador.
 
 **Agenda:** calendário (feriados não contam como aula), eventos com inscritos.
 
@@ -68,12 +68,15 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 | Compartilhamento | Perfil | Pode ver | Pode alterar |
 |---|---|---|---|
-| Proprietário | Administrador | Tudo, inclusive valores de hora-aula e de pagamento dos professores | Tudo |
-| Editor | Secretaria e financeiro | Tudo, menos valores de hora-aula e de pagamento dos professores | Tudo, menos esses valores |
+| Proprietário | Proprietário | Tudo, inclusive valores de hora-aula e de pagamento dos professores | Tudo, inclusive perfis e valores de hora-aula |
+| Editor | Administrador (definido pelo proprietário) | Tudo, inclusive valores de hora-aula e de pagamento | Tudo, menos perfis e valores de hora-aula |
+| Editor | Secretaria e financeiro (padrão) | Tudo, menos valores de hora-aula e de pagamento | Tudo, menos esses valores |
 | Colaborador | Educador | Turmas, alunos, contratos, agenda, pedagógico | Planos de aula, frequência, progressões |
 | Leitor / Comentarista | Leitura | Nada dos dados da escola | Nada |
 
 Clientes (CPF, endereço), cobranças, lotes, retornos, convênios e relatórios ficam inacessíveis para educadores.
+
+**Usuários e perfis (só o proprietário):** lista quem já abriu a página, com o nível de compartilhamento, e define o perfil de cada Editor (Administrador, Secretaria ou Educador); Colaboradores são Educadores. Os perfis ficam numa coleção que só o proprietário grava. Os valores de hora-aula ficam numa coleção só do proprietário; o app grava uma cópia individual para cada Administrador, que o servidor entrega apenas a ele, e apaga a cópia quando o perfil muda. O perfil Educador dado a um Editor só esconde telas: o limite garantido pelo servidor vem do nível de compartilhamento.
 
 **Auditoria:** cada registro guarda quem fez a última alteração e quando; a tela Auditoria mostra, dia a dia, quem criou, alterou ou excluiu registros.
 

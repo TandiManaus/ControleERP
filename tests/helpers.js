@@ -24,7 +24,7 @@ const dados = async page => { await page.waitForTimeout(400); return page.evalua
 function bancoEducador(store) {
   return ({ store }) => {
     const LER = new Set(['unidade','modulos','educadores','turmas','alunos','contratos','calendario','eventos','atividades','objetivos','planos','frequencias','progressoes']);
-    const GRAVAR = new Set(['planos','frequencias','progressoes']);
+    const GRAVAR = new Set(['planos','frequencias','progressoes','usuarios']);
     const S = {}; for (const [c, arr] of Object.entries(store)) if (c !== 'log') S[c] = new Map(arr.map(r => [r.id, r]));
     window.__gravados = []; window.__negados = [];
     const subs = {};
@@ -46,25 +46,32 @@ function bancoEducador(store) {
   };
 }
 /**
- * Banco simulado para os perfis Administrador (proprietário) e Secretaria (editor):
- * a secretaria lê e grava tudo, menos a coleção de valores de hora-aula (remuneracao),
- * que só o proprietário acessa.
+ * Banco simulado que aplica as mesmas regras de acesso declaradas no artefato
+ * (níveis view < interact < admin < owner e documentos {self}), para testar
+ * Proprietário, Editor e Colaborador. opts: { nivel: 'proprietario'|'editor'|'colaborador', uid }.
  */
-function bancoGestao(store, dono) {
-  return ({ store, dono }) => {
+function bancoGestao(store, opts) {
+  return ({ store, opts }) => {
+    const REGRAS = [['', 'admin', 'admin'], ['unidade', 'interact', 'admin'], ['modulos', 'interact', 'admin'], ['educadores', 'interact', 'admin'], ['turmas', 'interact', 'admin'], ['alunos', 'interact', 'admin'], ['contratos', 'interact', 'admin'], ['calendario', 'interact', 'admin'], ['eventos', 'interact', 'admin'], ['atividades', 'interact', 'admin'], ['objetivos', 'interact', 'admin'], ['planos', 'interact', 'interact'], ['frequencias', 'interact', 'interact'], ['progressoes', 'interact', 'interact'], ['remuneracao', 'owner', 'owner'], ['remu', 'owner', 'owner'], ['remu/{self}', 'admin', 'owner'], ['perfis', 'admin', 'owner'], ['perfis/{self}', 'interact', 'owner'], ['usuarios', 'owner', 'owner'], ['usuarios/{self}', 'interact', 'interact'], ['log', 'admin', 'admin'], ['log/{self}', 'interact', 'interact']];
+    const N = { view: 1, interact: 2, admin: 3, owner: 4 }, eu = { proprietario: 4, editor: 3, colaborador: 2 }[opts.nivel], uid = opts.uid;
+    const regra = (c, id) => REGRAS.find(r => id && id === uid && r[0] === c + '/{self}') || REGRAS.find(r => r[0] === c) || REGRAS[0];
+    const pode = (c, id, w) => eu >= N[regra(c, id)[w ? 2 : 1]];
     const S = {}; for (const [c, arr] of Object.entries(store)) S[c] = new Map(arr.map(r => [r.id, r]));
-    window.__negados = []; window.__lidos = [];
+    window.__negados = []; window.__lidos = []; window.__gravados = [];
     const subs = {};
-    const pode = c => c !== 'remuneracao' || dono;
     const snap = c => ({ docs: [...(S[c] || new Map()).values()].map(r => ({ id: r.id, exists: true, data: () => r, metadata: { fromCache: false } })), metadata: { fromCache: false, hasPendingWrites: false } });
-    const doc = caminho => ({
-      get: async () => ({ exists: false }),
-      set: async d => { const [c, id] = caminho.split('/'); if (!pode(c)) { window.__negados.push(caminho); throw { code: 'permission_denied' }; } (S[c] = S[c] || new Map()).set(id, d); (subs[c] || []).forEach(f => f(snap(c))); },
-      delete: async () => { const [c, id] = caminho.split('/'); if (!pode(c)) throw { code: 'permission_denied' }; S[c] && S[c].delete(id); (subs[c] || []).forEach(f => f(snap(c))); },
-      collection: sub => ({ doc: id => doc(caminho + '/' + sub + '/' + id) }),
-    });
-    const db = { collection: c => ({ onSnapshot: (next, err) => { window.__lidos.push(c); if (!pode(c)) { window.__negados.push(c); setTimeout(() => err && err({ code: 'permission_denied' }), 10); return () => {}; } (subs[c] = subs[c] || []).push(next); setTimeout(() => next(snap(c)), 10); return () => {}; }, doc: id => doc(c + '/' + id) }) };
-    const user = { id: async () => dono ? 'u_dono' : 'u_secretaria', canEdit: async () => true, isOwner: async () => dono, can: async () => true, profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: dono ? 'Administrador' : 'Secretaria' }])) };
+    const doc = caminho => {
+      const [c, id] = caminho.split('/');
+      return {
+        get: async () => { if (!pode(c, id, false)) { window.__negados.push('ler ' + caminho); throw { code: 'permission_denied' }; } window.__lidos.push(caminho); const r = (S[c] || new Map()).get(id); return { exists: !!r, data: () => r }; },
+        set: async d => { if (caminho.split('/').length > 2) return; if (!pode(c, id, true)) { window.__negados.push(caminho); throw { code: 'permission_denied' }; } (S[c] = S[c] || new Map()).set(id, d); window.__gravados.push(caminho); (subs[c] || []).forEach(f => f(snap(c))); },
+        delete: async () => { if (!pode(c, id, true)) { window.__negados.push('apagar ' + caminho); throw { code: 'permission_denied' }; } S[c] && S[c].delete(id); window.__gravados.push('apagou ' + caminho); (subs[c] || []).forEach(f => f(snap(c))); },
+        collection: sub => ({ doc: x => doc(caminho + '/' + sub + '/' + x) }),
+      };
+    };
+    const db = { collection: c => ({ onSnapshot: (next, err) => { window.__lidos.push(c); if (!pode(c, null, false)) { setTimeout(() => next({ docs: [], metadata: { fromCache: false } }), 10); return () => {}; } (subs[c] = subs[c] || []).push(next); setTimeout(() => next(snap(c)), 10); return () => {}; }, doc: id => doc(c + '/' + id) }) };
+    window.__S = S;
+    const user = { id: async () => uid, canEdit: async () => eu >= 3, isOwner: async () => eu === 4, can: async () => true, profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: (store.usuarios || []).find(u => u.id === i)?.nome || 'Pessoa ' + i }])) };
     window.claude = { use: async n => (n === 'db' ? db : n === 'user' ? user : null) };
   };
 }
