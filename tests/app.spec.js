@@ -288,6 +288,15 @@ test('reposição oferece turmas do nível do aluno ou acima, com filtros', asyn
   // nenhuma turma de nível abaixo nem de outra modalidade
   const niveis = await page.$$eval('#raTab tbody tr td:nth-child(5)', t => t.map(x => x.textContent));
   for (const n of niveis) expect(n).not.toMatch(/Laranja|Vermelh|Beach/);
+  // só turmas da mesma faixa (configuração) da turma do aluno
+  await expect(page.locator('#mf p.small').first()).toContainText('Faixa:');
+  const faixa = (await page.locator('#mf p.small').first().textContent()).match(/Faixa: (\w+)/)[1];
+  const turmas = await page.$$eval('#raTab tbody tr td:nth-child(4)', t => t.map(x => x.textContent));
+  const db2 = await dados(page);
+  for (const nomeT of turmas) {
+    const t = db2.turmas.find(x => x.nome.endsWith(nomeT));
+    expect(t.config).toContain(faixa === 'Escolinha' ? 'Escolinha' : faixa);
+  }
   await page.selectOption('#raPer', 'Noite');
   const horas = await page.$$eval('#raTab tbody tr td:nth-child(3)', t => t.map(x => x.textContent));
   for (const h of horas) expect(h >= '18:00').toBe(true);
