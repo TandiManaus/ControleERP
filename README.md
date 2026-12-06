@@ -22,9 +22,29 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 - Declaração anual de quitação de débitos (Lei 12.007/2009)
 - Relatórios: faturamento, pagamentos recebidos e a receber, com exportação CSV
 
+**Várias unidades:** cada unidade tem clientes, turmas e financeiro próprios; a tela Unidades mostra a visão consolidada da rede.
+
 **Pedagógico:** planos de aula (com pendências e modelos), objetivos, banco de atividades, fichas de frequência (P/A/F) e registros de progressão.
 
 **Agenda:** calendário (feriados não contam como aula), eventos com inscritos.
+
+## Segurança
+
+**Perfis de acesso**, aplicados pelas regras do banco de dados no servidor, não só pela tela. O perfil segue o nível de compartilhamento no claude.ai:
+
+| Compartilhamento | Perfil | Pode ver | Pode alterar |
+|---|---|---|---|
+| Proprietário / Editor | Secretaria e financeiro | Tudo | Tudo |
+| Colaborador | Educador | Turmas, alunos, contratos, agenda, pedagógico | Planos de aula, frequência, progressões |
+| Leitor / Comentarista | Leitura | Nada dos dados da escola | Nada |
+
+Clientes (CPF, endereço), cobranças, lotes, retornos, convênios e relatórios ficam inacessíveis para educadores.
+
+**Auditoria:** cada registro guarda quem fez a última alteração e quando; a tela Auditoria mostra, dia a dia, quem criou, alterou ou excluiu registros.
+
+**Integridade:** registros com vínculos não podem ser excluídos (cobrança paga ou em lote, cliente com alunos, aluno com contrato, turma com contratos etc.). Cancelar ou rescindir um contrato cancela as cobranças em aberto. CPF é validado e não pode se repetir na mesma unidade.
+
+**Backup:** a tela Backup baixa todas as unidades num arquivo `.json` e restaura a partir dele, com validação do arquivo. O painel avisa quando o último backup tem mais de 7 dias. O arquivo contém dados pessoais (LGPD): guarde-o em local seguro.
 
 ## Como usar
 
