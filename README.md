@@ -6,6 +6,8 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 **Painel:** contratos ativos, planos de aula pendentes, cobranças atrasadas, eventos, aniversariantes, inadimplentes e a grade semanal das turmas com ocupação.
 
+**Indicadores (secretaria):** o mês escolhido comparado com o anterior e a evolução dos últimos 12 meses em gráficos (com os valores ao passar o mouse e em tabela): alunos ativos, novos alunos, saídas, evasão, receita recebida, ticket médio, inadimplência e presença média. Ocupação por turma e mapa de ocupação por dia e horário. Exporta CSV.
+
 **Comercial**
 - Interessados: cadastro de quem procurou a escola, com origem, modalidade, nível estimado e preferência de horário, e as etapas Novo, Experimental agendada, Experimental realizada, Lista de espera, Matriculado e Perdido (com motivo).
 - Aula experimental: agendamento em aula com vaga da mesma modalidade e faixa de idade, com filtros de nível, dia e período, e mensagem de confirmação por WhatsApp. O interessado aparece na chamada; o educador marca presença e sugere o nível. A secretaria registra o resultado.
@@ -54,6 +56,10 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 - Boletim para imprimir ou enviar: frequência dos últimos 90 dias, habilidades por fundamento, evolução desde a avaliação anterior, pontos fortes, o que trabalhar, próximo passo e comentário do professor. Boletins da turma de uma vez e resumo pronto para WhatsApp.
 - Registros de progressão antigos (notas de 1 a 5) continuam no histórico do aluno.
 
+**Aulas dadas e substituições**
+- A chamada registra o professor da aula (o titular vem preenchido) e o motivo quando é substituição. O botão Substituto, na lista de aulas do dia, registra a troca antes da aula, e a aula aparece na chamada do substituto.
+- Aulas dadas (secretaria): por mês e educador, aulas com chamada feita, substituições feitas e recebidas, canceladas, sem chamada, horas, valor da hora-aula e total a pagar. Extrato por educador para conferência e assinatura, e CSV. O valor da hora fica numa coleção só da secretaria.
+
 **Agenda:** calendário (feriados não contam como aula), eventos com inscritos.
 
 ## Segurança
@@ -71,6 +77,8 @@ Clientes (CPF, endereço), cobranças, lotes, retornos, convênios e relatórios
 **Auditoria:** cada registro guarda quem fez a última alteração e quando; a tela Auditoria mostra, dia a dia, quem criou, alterou ou excluiu registros.
 
 **Integridade:** registros com vínculos não podem ser excluídos (cobrança paga ou em lote, cliente com alunos, aluno com contrato, turma com contratos etc.). Cancelar ou rescindir um contrato cancela as cobranças em aberto. CPF é validado e não pode se repetir na mesma unidade.
+
+**LGPD:** encarregado de dados na Unidade; termo de consentimento e de uso de imagem por aluno (impressão individual ou de todos os pendentes), registro da assinatura com histórico, e lista de pendências. A chamada marca quem não autorizou o uso de imagem. Na ficha do cliente: cópia dos dados (JSON), relatório para imprimir e anonimização (só sem contrato ativo e sem cobrança em aberto; contratos e cobranças ficam guardados sem identificação). O texto do termo é um modelo para revisão jurídica.
 
 **Backup:** a tela Backup baixa todas as unidades num arquivo `.json` e restaura a partir dele, com validação do arquivo. O painel avisa quando o último backup tem mais de 7 dias. O arquivo contém dados pessoais (LGPD): guarde-o em local seguro.
 

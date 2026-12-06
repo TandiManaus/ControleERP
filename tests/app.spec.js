@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { URL, abrirComExemplo, ir, aviso, dados, bancoEducador } = require('./helpers');
 
-const TELAS = ['painel','interessados','experimentais','espera','conversao','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','habilidades','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
+const TELAS = ['painel','indicadores','aulas-dadas','lgpd','interessados','experimentais','espera','conversao','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','habilidades','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
 
 test('todas as telas abrem sem erro e sem rolagem lateral', async ({ page }) => {
   const erros = await abrirComExemplo(page);
@@ -66,9 +66,9 @@ test('exclusões com vínculos são bloqueadas e CPF é validado', async ({ page
 test('cancelar contrato cancela cobranças em aberto e fica na auditoria', async ({ page }) => {
   await abrirComExemplo(page);
   await dados(page);
-  const cli = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem('controleerp-v1')); return j.contratos.find(k => k.situacao === 'Assinado' && k.tipo !== 'Evento' && j.cobrancas.some(c => c.contrato === k.id && c.situacao === 'Em aberto')).cliente; });
-  await ir(page, 'cliente-' + cli);
-  await page.click('[data-a=conEdit] >> nth=0');
+  const k = await page.evaluate(() => { const j = JSON.parse(localStorage.getItem('controleerp-v1')); return j.contratos.find(k => k.situacao === 'Assinado' && k.tipo !== 'Evento' && j.cobrancas.some(c => c.contrato === k.id && c.situacao === 'Em aberto')); });
+  await ir(page, 'cliente-' + k.cliente);
+  await page.click(`[data-a=conEdit][data-id="${k.id}"]`);
   await page.selectOption('#f_situacao', 'Cancelado');
   await page.click('#mf button.pri');
   await expect(aviso(page)).toContainText('canceladas');
@@ -498,5 +498,112 @@ test('avaliação da turma em grade e lista de habilidades da escola', async ({ 
   await page.click('[data-a=hbPadrao]');
   await page.click('#mf button.pri');
   await expect(page.locator('[data-hb$=".h"]')).toHaveCount(n);
+  expect(erros).toEqual([]);
+});
+
+test('indicadores: comparação mensal, gráficos com dica e troca de mês', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  await ir(page, 'indicadores');
+  await expect(page.locator('.kpis.ik .kpi')).toHaveCount(9);
+  await expect(page.locator('.igrid svg.mb')).toHaveCount(8);
+  const d = await dados(page);
+  const hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const ativos = new Set(d.contratos.filter(k => k.turma && k.tipo !== 'Evento' && ['Assinado', 'Rescindido', 'Encerrado', 'Troca de turma'].includes(k.situacao) && k.inicio <= hoje && (k.termino || '9999') >= hoje).map(k => k.aluno)).size;
+  await expect(page.locator('.kpis.ik .kpi').first().locator('.big')).toHaveText(String(ativos));
+  await page.locator('.igrid svg.mb .bk.on').first().hover();
+  await expect(page.locator('#tip')).toContainText('Alunos ativos');
+  const m = await page.inputValue('[data-set="ind.m"]');
+  const ant = `${m.slice(0, 4)}-${String(+m.slice(5, 7) - 1 || 12).padStart(2, '0')}`.replace(/^(\d{4})-12$/, (_, y) => `${+y - (m.slice(5, 7) === '01' ? 1 : 0)}-12`);
+  await page.fill('[data-set="ind.m"]', ant);
+  await page.dispatchEvent('[data-set="ind.m"]', 'change');
+  await expect(page.locator('h1')).not.toContainText('Mês em andamento');
+  await expect(page.locator('#main > div p').first()).not.toContainText('Mês em andamento');
+  expect(erros).toEqual([]);
+});
+
+test('substituição na chamada conta para o substituto em aulas dadas', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  const d = await dados(page);
+  const f = d.frequencias.filter(x => !x.semAula && !x.prof && Object.keys(x.pres || {}).length).sort((a, b) => b.data.localeCompare(a.data))[0];
+  const t = d.turmas.find(x => x.id === f.turma);
+  const sub = d.educadores.find(e => e.id !== t.educador);
+  await ir(page, 'aulas-dadas');
+  await page.fill('[data-set="ad.m"]', f.data.slice(0, 7));
+  await page.dispatchEvent('[data-set="ad.m"]', 'change');
+  const linha = () => page.locator('#main tbody tr', { hasText: sub.nome });
+  const antes = +(await linha().locator('td').nth(1).innerText());
+  // chamada já feita: troca o professor da aula
+  await ir(page, 'frequencia');
+  await page.fill('[data-set="fr.d"]', f.data);
+  await page.dispatchEvent('[data-set="fr.d"]', 'change');
+  await page.locator('#main tbody tr', { hasText: t.nome }).locator('[data-a=frNova]').click();
+  await expect(page.locator('#mf select[name=prof]')).toHaveValue(t.educador);
+  await page.selectOption('#mf select[name=prof]', sub.id);
+  await expect(page.locator('#frSubW')).toBeVisible();
+  await page.fill('#mf [name=subMot]', 'Atestado médico');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Chamada salva');
+  await expect(page.locator('#main tbody tr', { hasText: t.nome })).toContainText('substituindo');
+  const g = (await dados(page)).frequencias.find(x => x.id === f.id);
+  expect(g.prof).toBe(sub.id);
+  expect(Object.keys(g.pres).length).toBeGreaterThan(0);
+  await ir(page, 'aulas-dadas');
+  await expect(linha().locator('td').nth(1)).toHaveText(String(antes + 1));
+  // valor da hora calcula o total
+  const vh = linha().locator('[data-vh]');
+  await vh.fill('100');
+  await vh.dispatchEvent('change');
+  await expect(linha().locator('td').nth(8)).toContainText(`R$ ${antes + 1}00,00`.replace(/^R\$ (\d)(\d{3}),/, 'R$ $1.$2,'));
+  await linha().locator('[data-a=adExtrato]').click();
+  await expect(page.locator('#mf')).toContainText('substituindo');
+  expect(erros).toEqual([]);
+});
+
+test('LGPD: termo, registro de consentimento, sem foto na chamada e anonimização', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  await ir(page, 'lgpd');
+  const pend = page.locator('.kpi', { hasText: 'Termos pendentes' }).locator('.big');
+  const n = +(await pend.innerText());
+  expect(n).toBeGreaterThan(0);
+  await page.locator('#main tbody tr').first().locator('[data-a=lgpdTermo]').click();
+  await expect(page.locator('#mf')).toContainText('Termo de consentimento');
+  await expect(page.locator('#mf')).toContainText('privacidade@exemplo.com');
+  await page.click('#mf [data-x]');
+  await page.locator('#main tbody tr').first().locator('[data-a=lgpdReg]').click();
+  await page.check('#mf [name=dados]');
+  await page.check('#mf [name=imagem][value="Não autoriza"]');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Registro LGPD salvo');
+  await expect(pend).toHaveText(String(n - 1));
+  // aluno sem autorização de imagem aparece marcado na chamada
+  const d = await dados(page);
+  const semImg = d.alunos.find(a => a.lgpd && a.lgpd.imagem === 'Não autoriza' && d.contratos.some(k => k.aluno === a.id && k.situacao === 'Assinado' && k.turma));
+  const k = d.contratos.find(x => x.aluno === semImg.id && x.situacao === 'Assinado' && x.turma);
+  await ir(page, 'frequencia');
+  await page.click('[data-a=frNova]:not([data-t])');
+  await page.selectOption('#mf select[name=turma]', k.turma);
+  await expect(page.locator('#frList .frrow', { hasText: semImg.nome })).toContainText('sem foto');
+  await page.click('#mf [data-x]');
+  // anonimização: bloqueada com contrato ativo, liberada sem
+  const hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const ativo = d.clientes.find(c => d.contratos.some(x => x.cliente === c.id && x.situacao === 'Assinado' && x.termino >= hoje));
+  await ir(page, 'cliente-' + ativo.id);
+  await page.click('[data-a=lgpdCli]');
+  await expect(page.locator('#mf')).toContainText('Há contrato ativo');
+  await expect(page.locator('#mf [data-x2]')).toHaveCount(0);
+  await page.click('#mf [data-n]');
+  const livre = d.clientes.find(c => !d.contratos.some(x => x.cliente === c.id && (x.situacao === 'Em aberto' || x.situacao === 'Assinado' && x.termino >= hoje)) && !d.cobrancas.some(x => x.cliente === c.id && x.situacao === 'Em aberto'));
+  await ir(page, 'cliente-' + livre.id);
+  await page.click('[data-a=lgpdCli]');
+  await page.click('#mf [data-x2]');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('anonimizados');
+  const d2 = await dados(page);
+  const c2 = d2.clientes.find(c => c.id === livre.id);
+  expect(c2.nome).toMatch(/^Titular anonimizado/);
+  expect(c2.cpf).toBe('');
+  expect(c2.email).toBe('');
+  for (const a of d2.alunos.filter(a => a.cliente === livre.id)) { expect(a.nome).toMatch(/^Aluno anonimizado/); expect(a.nasc).toBe(''); }
+  expect(d2.cobrancas.filter(x => x.cliente === livre.id).length).toBe(d.cobrancas.filter(x => x.cliente === livre.id).length);
   expect(erros).toEqual([]);
 });
