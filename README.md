@@ -6,7 +6,7 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 **Painel:** contratos ativos, planos de aula pendentes, cobranças atrasadas, eventos, aniversariantes, inadimplentes e a grade semanal das turmas com ocupação.
 
-**Quadras:** cada local (módulo) tem suas quadras, com o piso; cada turma é ligada a uma quadra, e o sistema recusa duas turmas na mesma quadra, no mesmo dia e horário. O painel mostra, para o dia escolhido, as turmas de cada quadra por horário (nível, professor ou substituto, alunos, aula cancelada, feriado) e a grade semanal de cada quadra com as horas ocupadas. Turmas sem quadra aparecem no fim, para definir ali mesmo. Os dados de exemplo usam os locais Ponta Negra (Guga, Quadra 1 e Quadra 2) e ALOF (Quadras 1 e 2 de saibro e Quadra 3 de cimento).
+**Quadras:** cada local (módulo) tem suas quadras, com o piso; cada turma é ligada a uma quadra, e o sistema recusa duas turmas na mesma quadra, no mesmo dia e horário. O painel mostra, para o dia escolhido, as turmas de cada quadra por horário (nível, professor ou substituto, alunos, aula cancelada, feriado) e a grade semanal de cada quadra com as horas ocupadas. Turmas sem quadra aparecem no fim, para definir ali mesmo. Os dados de exemplo usam os locais Ponta Negra (Guga, Quadra 1 e Quadra 2, todas de saibro) e ALOF (Quadras 1 e 2 de saibro e Quadra 3 de cimento).
 
 **Indicadores (secretaria):** o mês escolhido comparado com o anterior e a evolução dos últimos 12 meses em gráficos (com os valores ao passar o mouse e em tabela): alunos ativos, novos alunos, saídas, evasão, receita recebida, ticket médio, inadimplência e presença média. Ocupação por turma e mapa de ocupação por dia e horário. Exporta CSV.
 
