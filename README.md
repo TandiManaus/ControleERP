@@ -6,6 +6,13 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 **Painel:** contratos ativos, planos de aula pendentes, cobranças atrasadas, eventos, aniversariantes, inadimplentes e a grade semanal das turmas com ocupação.
 
+**Comercial**
+- Interessados: cadastro de quem procurou a escola, com origem, modalidade, nível estimado e preferência de horário, e as etapas Novo, Experimental agendada, Experimental realizada, Lista de espera, Matriculado e Perdido (com motivo).
+- Aula experimental: agendamento em aula com vaga da mesma modalidade e faixa de idade, com filtros de nível, dia e período, e mensagem de confirmação por WhatsApp. O interessado aparece na chamada; o educador marca presença e sugere o nível. A secretaria registra o resultado.
+- Matrícula a partir do interessado: cria cliente e aluno com os dados já informados e abre o contrato.
+- Lista de espera por turma, em ordem de chegada. Quando abre vaga, o painel avisa e o sistema prepara a mensagem para o primeiro da fila.
+- Conversão: funil (interessado, experimental, comparecimento, matrícula), conversão por origem e motivos de perda.
+
 **Cadastros**
 - Unidades (várias escolas da rede, com visão consolidada e troca de unidade)
 - Módulos (locais de aula), convênios (descontos), educadores

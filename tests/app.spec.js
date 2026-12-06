@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { URL, abrirComExemplo, ir, aviso, dados, bancoEducador } = require('./helpers');
 
-const TELAS = ['painel','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
+const TELAS = ['painel','interessados','experimentais','espera','conversao','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
 
 test('todas as telas abrem sem erro e sem rolagem lateral', async ({ page }) => {
   const erros = await abrirComExemplo(page);
@@ -130,7 +130,7 @@ test('perfil educador: sem financeiro e só grava o pedagógico', async ({ brows
   await page.goto(URL);
   await expect(page.locator('#main h1')).toContainText('aulas');
   const menu = await page.locator('#nav a').allTextContents();
-  for (const proibido of ['Cobranças', 'Clientes', 'Relatórios', 'Backup', 'Auditoria', 'Unidades']) expect(menu.join('|')).not.toContain(proibido);
+  for (const proibido of ['Interessados', 'Lista de espera', 'Cobranças', 'Clientes', 'Relatórios', 'Backup', 'Auditoria', 'Unidades']) expect(menu.join('|')).not.toContain(proibido);
   await ir(page, 'cobrancas');
   await expect(page.locator('#main')).toContainText('restrita');
   await ir(page, 'turmas');
@@ -344,4 +344,88 @@ test('aviso de falta libera a vaga para reposição e gera crédito', async ({ p
   await expect(aviso(page)).toContainText('Aviso cancelado');
   expect(await vagas()).toBe(antes);
   expect(erros).toEqual([]);
+});
+
+test('interessado: experimental, chamada, resultado e matrícula', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  await ir(page, 'interessados');
+  await page.click('[data-a=new][data-c=interessados]');
+  await page.fill('#f_nome', 'Lucas Teste');
+  await page.fill('#f_nasc', `${new Date().getFullYear() - 12}-03-10`);
+  await page.fill('#f_tel', '(11) 95555-3000');
+  await page.selectOption('#f_modal', 'Tênis');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Interessado salvo');
+
+  const linha = page.locator('#main tbody tr', { hasText: 'Lucas Teste' });
+  await linha.locator('[data-a=leadExp]').click();
+  await expect(page.locator('#mf p.small').first()).toContainText('Faixa Juvenil');
+  // só turmas de tênis da faixa juvenil
+  const turmas = await page.$$eval('#exTab tbody tr td:nth-child(4)', t => t.map(x => x.textContent));
+  expect(turmas.length).toBeGreaterThan(0);
+  for (const t of turmas) expect(t).not.toMatch(/ADULTO|BEACH|VERMELH|DELIVERY/);
+  await page.click('#mf button.pri');
+  await expect(page.locator('#lmWa')).toHaveAttribute('href', /^https:\/\/wa\.me\/5511955553000\?text=/);
+  await page.click('[data-x]');
+
+  const exp = (await dados(page)).interessados.find(x => x.nome === 'Lucas Teste').exp;
+  await ir(page, 'frequencia');
+  await page.fill('[data-set="fr.d"]', exp.data);
+  await page.dispatchEvent('[data-set="fr.d"]', 'change');
+  await page.click(`[data-a=frNova][data-t="${exp.turma}"]`);
+  const row = page.locator('#frList .frrow', { hasText: 'Lucas Teste' });
+  await expect(row).toContainText('experimental');
+  await expect(row.locator('label.J')).toHaveCount(0);
+  await row.locator('select').selectOption('4. Tênis - Verde');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Chamada salva');
+
+  await ir(page, 'experimentais');
+  await page.locator('#main tbody tr', { hasText: 'Lucas Teste' }).locator('[data-a=leadResultado]').click();
+  await expect(page.locator('#mf .note')).toContainText('compareceu');
+  await expect(page.locator('#mf [name=nivel]')).toHaveValue('4. Tênis - Verde');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Resultado salvo');
+
+  await ir(page, 'interessados');
+  await page.locator('#main tbody tr', { hasText: 'Lucas Teste' }).locator('[data-a=leadMatricular]').click();
+  await page.fill('#mf [name=cnome]', 'Responsável Teste');
+  await page.fill('#mf [name=ccpf]', '123.456.789-00');
+  await page.fill('#mf [name=cemail]', 'resp@exemplo.com');
+  await page.selectOption('#mf [name=asexo]', 'Masculino');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('CPF inválido');
+  await page.fill('#mf [name=ccpf]', '529.982.247-25');
+  await page.click('#mf button.pri');
+  await expect(page.locator('#mf h2')).toContainText('contrato');
+  const db = await dados(page);
+  const l = db.interessados.find(x => x.nome === 'Lucas Teste');
+  expect(l.status).toBe('Matriculado');
+  const al = db.alunos.find(a => a.id === l.aluno);
+  expect(al.nivel).toBe('4. Tênis - Verde');
+  expect(db.clientes.some(c => c.id === al.cliente && c.nome === 'Responsável Teste')).toBe(true);
+  expect(erros).toEqual([]);
+});
+
+test('lista de espera: fila por turma e aviso de vaga aberta', async ({ page }) => {
+  await abrirComExemplo(page);
+  await expect(page.locator('#main')).toContainText('Vaga aberta em turma com lista de espera');
+  await ir(page, 'espera');
+  const lotada = page.locator('#main section', { hasText: 'Lotada' });
+  await expect(lotada.locator('li')).toHaveCount(2);
+  await expect(lotada.locator('li').first()).toContainText('1º');
+  await expect(lotada.locator('[data-a=leadAvisar]')).toHaveCount(0);
+  await page.locator('[data-a=leadAvisar]').first().click();
+  await expect(page.locator('#lmMsg')).toContainText('Abriu uma vaga');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Contato registrado');
+  await expect(page.locator('#main')).toContainText('avisado em');
+
+  // novo interessado entra no fim da fila
+  await ir(page, 'interessados');
+  await page.locator('#main tbody tr', { hasText: 'Mariana Lopes' }).locator('[data-a=leadEspera]').click();
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('na fila');
+  await ir(page, 'conversao');
+  await expect(page.locator('#main .kpi').first()).toContainText('%');
 });
