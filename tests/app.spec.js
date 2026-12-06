@@ -266,3 +266,29 @@ test('alunos faltosos: contato registrado tira o aluno da lista', async ({ page 
   await expect(aviso(page)).toContainText('Contato registrado');
   await expect(page.locator('[data-a=faltaContato]')).toHaveCount(antes - 1);
 });
+
+test('reposição oferece turmas do nível do aluno ou acima, com filtros', async ({ page }) => {
+  await abrirComExemplo(page);
+  // nível do aluno ajustado na lista da turma
+  await ir(page, 'turmas');
+  await page.locator('[data-a=verTurma]').nth(3).click();
+  await page.locator('.nivSel').first().selectOption('4. Tênis - Verde');
+  await expect(aviso(page)).toContainText('nível Tênis - Verde');
+  await page.click('[data-x]');
+  const db = await dados(page);
+  expect(db.alunos.some(a => a.nivel === '4. Tênis - Verde' && a.nivelEm)).toBe(true);
+
+  await ir(page, 'reposicoes');
+  await page.locator('[data-a=repAgendar]').first().click();
+  await page.selectOption('#raNiv', 'mesmo');
+  const mesmo = await page.locator('#raTab tbody tr').count();
+  await page.selectOption('#raNiv', 'acima');
+  const acima = await page.locator('#raTab tbody tr').count();
+  expect(acima).toBeGreaterThanOrEqual(mesmo);
+  // nenhuma turma de nível abaixo nem de outra modalidade
+  const niveis = await page.$$eval('#raTab tbody tr td:nth-child(5)', t => t.map(x => x.textContent));
+  for (const n of niveis) expect(n).not.toMatch(/Laranja|Vermelh|Beach/);
+  await page.selectOption('#raPer', 'Noite');
+  const horas = await page.$$eval('#raTab tbody tr td:nth-child(3)', t => t.map(x => x.textContent));
+  for (const h of horas) expect(h >= '18:00').toBe(true);
+});
