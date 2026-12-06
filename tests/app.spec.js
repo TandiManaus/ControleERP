@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { URL, abrirComExemplo, ir, aviso, dados, bancoEducador } = require('./helpers');
 
-const TELAS = ['painel','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','progressoes','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
+const TELAS = ['painel','semana','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','progressoes','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
 
 test('todas as telas abrem sem erro e sem rolagem lateral', async ({ page }) => {
   const erros = await abrirComExemplo(page);
@@ -142,4 +142,29 @@ test('perfil educador: sem financeiro e só grava o pedagógico', async ({ brows
   expect(await page.evaluate(() => window.__negados)).toEqual([]);
   expect(erros).toEqual([]);
   await ctx.close();
+});
+
+test('planejamento semanal: sugere foco e atividades e grava em todas as aulas do nível', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  await ir(page, 'semana');
+  await page.click('[data-a=semAbrir].pri >> nth=0');
+  // foco sugerido = fundamentos com menos aulas nas últimas 8 semanas
+  await expect(page.locator('button.fz.on').first()).toBeVisible();
+  const foco = await page.locator('button.fz.on').allTextContents();
+  expect(foco.length).toBeGreaterThan(0);
+  for (const f of foco) expect(f).toContain('sugerido');
+  // cada parte da aula vem preenchida
+  for (const fase of ['Aquecimento', 'Parte técnica', 'Jogo']) {
+    await expect(page.locator('.fase', { hasText: fase }).locator('.atv').first()).toBeVisible();
+  }
+  // busca no banco de atividades e adiciona
+  await page.fill('#semQ', 'lob');
+  await page.click('#semRes [data-a=semAdd] >> nth=0');
+  const n = await page.locator('[data-a=semAula]:checked').count();
+  await page.click('[data-a=semSalvar]');
+  if (await page.locator('dialog[open]').count()) await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Plano salvo em ' + n);
+  const planos = (await dados(page)).planos.filter(p => p.fases && p.foco && p.atividades.length >= 3);
+  expect(planos.length).toBeGreaterThanOrEqual(n);
+  expect(erros).toEqual([]);
 });

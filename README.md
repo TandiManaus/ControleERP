@@ -25,7 +25,9 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 **Várias unidades:** cada unidade tem clientes, turmas e financeiro próprios; a tela Unidades mostra a visão consolidada da rede.
 
-**Pedagógico:** planos de aula (com pendências e modelos), objetivos, banco de atividades, fichas de frequência (P/A/F) e registros de progressão.
+**Pedagógico:** planejamento semanal por nível, planos de aula (com pendências e modelos), objetivos, banco de atividades por fundamento, fichas de frequência (P/A/F) e registros de progressão.
+
+**Planejamento semanal:** o educador monta um plano por nível e aplica a todas as aulas da semana de uma vez. O sistema mostra quantas aulas trabalharam cada fundamento (forehand, backhand, saque, devolução, voleio, smash e lob, deslocamento, tática e jogo) nas últimas 8 semanas, sugere como foco os menos trabalhados e já monta a aula em aquecimento, parte técnica, jogo e desafio de casa, com atividades do nível que não foram usadas nas últimas 2 semanas.
 
 **Agenda:** calendário (feriados não contam como aula), eventos com inscritos.
 
