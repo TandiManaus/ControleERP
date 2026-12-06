@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { URL, abrirComExemplo, ir, aviso, dados, bancoEducador, bancoGestao } = require('./helpers');
 
-const TELAS = ['painel','indicadores','aulas-dadas','lgpd','interessados','experimentais','espera','conversao','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','habilidades','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
+const TELAS = ['painel','quadras','indicadores','aulas-dadas','lgpd','interessados','experimentais','espera','conversao','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','habilidades','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
 
 test('todas as telas abrem sem erro e sem rolagem lateral', async ({ page }) => {
   const erros = await abrirComExemplo(page);
@@ -726,4 +726,40 @@ test('ao abrir, o Proprietário atualiza as cópias de valores dos Administrador
   await expect.poll(() => dono.page.evaluate(() => [...window.__S.remu.keys()].join(','))).toBe('u_sec');
   expect(await dono.page.evaluate(() => Object.keys(window.__S.remu.get('u_sec').valores).length)).toBe(store.remuneracao.length);
   await dono.ctx.close();
+});
+
+test('quadras: painel do dia, grade semanal, conflito bloqueado e cadastro de quadra', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  const d = await dados(page);
+  const t = d.turmas.find(x => x.quadra && x.dias.includes(1));
+  // próxima segunda-feira
+  const hoje = new Date(); const seg = new Date(hoje); seg.setDate(hoje.getDate() + ((8 - hoje.getDay()) % 7 || 7));
+  const dia = new Date(seg.getTime() - seg.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  await ir(page, 'quadras');
+  await page.fill('[data-set="qd.d"]', dia);
+  await page.dispatchEvent('[data-set="qd.d"]', 'change');
+  await expect(page.locator('.qb', { hasText: t.nome.replace(/^\d{4}\s+\d+\s+/, '') })).toBeVisible();
+  await expect(page.locator('.qw')).toContainText('Ponta Negra · Guga');
+  await expect(page.locator('.qw')).toContainText('ALOF · Quadra 3');
+  // outra turma na mesma quadra e horário: o sistema recusa
+  const outra = d.turmas.find(x => x.id !== t.id && x.modulo === t.modulo && !x.encerrada);
+  await ir(page, 'turmas');
+  await page.click(`[data-a=edit][data-id="${outra.id}"]`);
+  await page.fill('#f_hIni', t.hIni); await page.fill('#f_hFim', t.hFim);
+  await page.locator('[name=dias]').evaluateAll((els, ds) => els.forEach(e => { e.checked = ds.includes(+e.value); }), t.dias);
+  await page.selectOption('#f_quadra', t.quadra);
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Conflito');
+  await page.click('#mf [data-n]');
+  // cadastrar nova quadra
+  await ir(page, 'quadras');
+  await page.click('[data-a=qdGerir]');
+  await page.click('#qdAdd');
+  await page.locator('[data-qn]').last().fill('Quadra Nova');
+  await page.locator('[data-qp]').last().selectOption('Saibro');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Quadras salvas');
+  await expect(page.locator('.qw')).toContainText('Quadra Nova');
+  expect((await dados(page)).modulos.some(m => (m.quadras || []).some(q => q.nome === 'Quadra Nova' && q.piso === 'Saibro'))).toBe(true);
+  expect(erros).toEqual([]);
 });
