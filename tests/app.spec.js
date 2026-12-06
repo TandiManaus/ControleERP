@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { URL, abrirComExemplo, ir, aviso, dados, bancoEducador } = require('./helpers');
 
-const TELAS = ['painel','interessados','experimentais','espera','conversao','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
+const TELAS = ['painel','interessados','experimentais','espera','conversao','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','habilidades','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
 
 test('todas as telas abrem sem erro e sem rolagem lateral', async ({ page }) => {
   const erros = await abrirComExemplo(page);
@@ -428,4 +428,75 @@ test('lista de espera: fila por turma e aviso de vaga aberta', async ({ page }) 
   await expect(aviso(page)).toContainText('na fila');
   await ir(page, 'conversao');
   await expect(page.locator('#main .kpi').first()).toContainText('%');
+});
+
+test('avaliação por habilidades: avaliar, pronto para subir, promover e boletim', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  await ir(page, 'progressoes');
+  const prontos = page.locator('#main section.panel', { hasText: 'Prontos para subir de nível' });
+  await expect(prontos).toBeVisible();
+  const n0 = await prontos.locator('li').count();
+  expect(n0).toBeGreaterThan(0);
+  // Avalia um aluno que ainda não está pronto: tudo consolidado deixa pronto
+  const linha = page.locator('#main table.stack tbody tr', { hasText: 'Faltam' }).first();
+  const nomeAluno = (await linha.locator('td').first().innerText()).trim();
+  await linha.locator('[data-a=pgNovo]').click();
+  await expect(page.locator('#avRes')).toBeVisible();
+  for (const l of await page.locator('#avList [data-hab] label:nth-child(3)').all()) await l.click();
+  await expect(page.locator('#avRes')).toContainText('pronto para subir');
+  await page.fill('#mf textarea', 'Excelente evolução no trimestre.');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('pronto(a) para subir');
+  await expect(prontos.locator('li')).toHaveCount(n0 + 1);
+  const d = await dados(page);
+  const al = d.alunos.find(a => a.nome === nomeAluno);
+  const av = d.progressoes.filter(p => p.aluno === al.id && p.hab).sort((a, b) => b.data.localeCompare(a.data))[0];
+  expect(av.prox).toBe(true);
+  expect(Object.values(av.hab).every(v => v === 3)).toBe(true);
+  // Boletim
+  await page.locator('#main table.stack tbody tr', { hasText: nomeAluno }).locator('[data-a=boletim]').click();
+  await expect(page.locator('#mf')).toContainText('Boletim de evolução');
+  await expect(page.locator('#mf')).toContainText('Excelente evolução no trimestre.');
+  await expect(page.locator('#mf')).toContainText('pronto(a) para o nível');
+  await page.click('#mf [data-x]');
+  // Promover
+  await prontos.locator('li', { hasText: nomeAluno }).locator('[data-a=promover]').click();
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('agora é');
+  const d2 = await dados(page);
+  expect(d2.alunos.find(a => a.id === al.id).nivel).not.toBe(al.nivel || av.nivel);
+  expect(erros).toEqual([]);
+});
+
+test('avaliação da turma em grade e lista de habilidades da escola', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  await ir(page, 'progressoes');
+  const turma = await page.$$eval('#pgT option', o => o.map(x => x.value).filter(Boolean)[0]);
+  await page.selectOption('#pgT', turma);
+  const cel = page.locator('[data-a=avCell]').first();
+  await expect(cel).toBeVisible();
+  const antes = await cel.innerText();
+  await cel.click();
+  await expect(page.locator('[data-a=avCell]').first()).not.toHaveText(antes);
+  await page.click('[data-a=avSalvarTurma]');
+  await expect(aviso(page)).toContainText('1 avaliação(ões) salva(s)');
+  const d = await dados(page);
+  expect(d.progressoes.some(p => p.hab && p.data === new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10))).toBe(true);
+  // Habilidades por nível: acrescenta uma e salva
+  await ir(page, 'habilidades');
+  await page.selectOption('[data-set="hb.n"]', '4. Tênis - Verde');
+  const n = await page.locator('[data-hb$=".h"]').count();
+  await page.click('[data-a=hbAdd]');
+  await expect(page.locator('[data-hb$=".h"]')).toHaveCount(n + 1);
+  await page.locator('[data-hb$=".h"]').last().fill('Joga com consistência sob pressão');
+  await page.locator('[data-hb$=".h"]').last().dispatchEvent('change');
+  await page.click('[data-a=hbSalvar]');
+  await expect(aviso(page)).toContainText('Lista de habilidades salva');
+  await expect(page.locator('[data-hb$=".h"]')).toHaveCount(n + 1);
+  const u = (await dados(page)).unidade[0];
+  expect(u.habilidades['4. Tênis - Verde'].length).toBe(n + 1);
+  await page.click('[data-a=hbPadrao]');
+  await page.click('#mf button.pri');
+  await expect(page.locator('[data-hb$=".h"]')).toHaveCount(n);
+  expect(erros).toEqual([]);
 });
