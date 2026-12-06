@@ -45,4 +45,27 @@ function bancoEducador(store) {
     window.claude = { use: async n => (n === 'db' ? db : n === 'user' ? user : null) };
   };
 }
-module.exports = { URL, abrirComExemplo, ir, aviso, dados, bancoEducador };
+/**
+ * Banco simulado para os perfis Administrador (proprietário) e Secretaria (editor):
+ * a secretaria lê e grava tudo, menos a coleção de valores de hora-aula (remuneracao),
+ * que só o proprietário acessa.
+ */
+function bancoGestao(store, dono) {
+  return ({ store, dono }) => {
+    const S = {}; for (const [c, arr] of Object.entries(store)) S[c] = new Map(arr.map(r => [r.id, r]));
+    window.__negados = []; window.__lidos = [];
+    const subs = {};
+    const pode = c => c !== 'remuneracao' || dono;
+    const snap = c => ({ docs: [...(S[c] || new Map()).values()].map(r => ({ id: r.id, exists: true, data: () => r, metadata: { fromCache: false } })), metadata: { fromCache: false, hasPendingWrites: false } });
+    const doc = caminho => ({
+      get: async () => ({ exists: false }),
+      set: async d => { const [c, id] = caminho.split('/'); if (!pode(c)) { window.__negados.push(caminho); throw { code: 'permission_denied' }; } (S[c] = S[c] || new Map()).set(id, d); (subs[c] || []).forEach(f => f(snap(c))); },
+      delete: async () => { const [c, id] = caminho.split('/'); if (!pode(c)) throw { code: 'permission_denied' }; S[c] && S[c].delete(id); (subs[c] || []).forEach(f => f(snap(c))); },
+      collection: sub => ({ doc: id => doc(caminho + '/' + sub + '/' + id) }),
+    });
+    const db = { collection: c => ({ onSnapshot: (next, err) => { window.__lidos.push(c); if (!pode(c)) { window.__negados.push(c); setTimeout(() => err && err({ code: 'permission_denied' }), 10); return () => {}; } (subs[c] = subs[c] || []).push(next); setTimeout(() => next(snap(c)), 10); return () => {}; }, doc: id => doc(c + '/' + id) }) };
+    const user = { id: async () => dono ? 'u_dono' : 'u_secretaria', canEdit: async () => true, isOwner: async () => dono, can: async () => true, profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: dono ? 'Administrador' : 'Secretaria' }])) };
+    window.claude = { use: async n => (n === 'db' ? db : n === 'user' ? user : null) };
+  };
+}
+module.exports = { URL, abrirComExemplo, ir, aviso, dados, bancoEducador, bancoGestao };

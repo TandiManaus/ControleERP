@@ -58,7 +58,7 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 **Aulas dadas e substituições**
 - A chamada registra o professor da aula (o titular vem preenchido) e o motivo quando é substituição. O botão Substituto, na lista de aulas do dia, registra a troca antes da aula, e a aula aparece na chamada do substituto.
-- Aulas dadas (secretaria): por mês e educador, aulas com chamada feita, substituições feitas e recebidas, canceladas, sem chamada, horas, valor da hora-aula e total a pagar. Extrato por educador para conferência e assinatura, e CSV. O valor da hora fica numa coleção só da secretaria.
+- Aulas dadas (secretaria): por mês e educador, aulas com chamada feita, substituições feitas e recebidas, canceladas, sem chamada e horas. Extrato por educador para conferência e assinatura, e CSV. O valor da hora-aula e o total a pagar aparecem só para o Administrador (proprietário da página): ficam numa coleção que o servidor só entrega a ele.
 
 **Agenda:** calendário (feriados não contam como aula), eventos com inscritos.
 
@@ -68,7 +68,8 @@ Sistema de gestão para escolas esportivas (tênis e beach tennis): cadastros, m
 
 | Compartilhamento | Perfil | Pode ver | Pode alterar |
 |---|---|---|---|
-| Proprietário / Editor | Secretaria e financeiro | Tudo | Tudo |
+| Proprietário | Administrador | Tudo, inclusive valores de hora-aula e de pagamento dos professores | Tudo |
+| Editor | Secretaria e financeiro | Tudo, menos valores de hora-aula e de pagamento dos professores | Tudo, menos esses valores |
 | Colaborador | Educador | Turmas, alunos, contratos, agenda, pedagógico | Planos de aula, frequência, progressões |
 | Leitor / Comentarista | Leitura | Nada dos dados da escola | Nada |
 

@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { URL, abrirComExemplo, ir, aviso, dados, bancoEducador } = require('./helpers');
+const { URL, abrirComExemplo, ir, aviso, dados, bancoEducador, bancoGestao } = require('./helpers');
 
 const TELAS = ['painel','indicadores','aulas-dadas','lgpd','interessados','experimentais','espera','conversao','semana','ciclo','unidade','modulos','convenios','clientes','clientes-emails','alunos','alunos-inativos','educadores','turmas','turmas-replicar','calmod','cobrancas','lotes','retornos','quitacao','rel-faturamento','rel-recebidos','rel-areceber','planos','planos-modelos','frequencia','freq-turmas','reposicoes','faltosos','progressoes','habilidades','atividades','objetivos','calendario','eventos','auditoria','backup','ajuda'];
 
@@ -606,4 +606,48 @@ test('LGPD: termo, registro de consentimento, sem foto na chamada e anonimizaç�
   for (const a of d2.alunos.filter(a => a.cliente === livre.id)) { expect(a.nome).toMatch(/^Aluno anonimizado/); expect(a.nasc).toBe(''); }
   expect(d2.cobrancas.filter(x => x.cliente === livre.id).length).toBe(d.cobrancas.filter(x => x.cliente === livre.id).length);
   expect(erros).toEqual([]);
+});
+
+test('valores de hora-aula: só o Administrador vê; a secretaria não lê a coleção', async ({ browser }) => {
+  const base = await browser.newPage();
+  await abrirComExemplo(base);
+  const store = await dados(base);
+  await base.close();
+  expect(store.remuneracao.length).toBeGreaterThan(0);
+
+  const abrir = async dono => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(bancoGestao(store, dono), { store, dono });
+    const page = await ctx.newPage();
+    const erros = []; page.on('pageerror', e => erros.push(e.message));
+    await page.goto(URL);
+    await expect(page.locator('#main h1')).toBeVisible();
+    await ir(page, 'aulas-dadas');
+    await expect(page.locator('#main table')).toBeVisible();
+    return { ctx, page, erros };
+  };
+
+  // Secretaria (Editor): contagem de aulas sem valores
+  const sec = await abrir(false);
+  await expect(sec.page.locator('#main thead')).toContainText('Horas dadas');
+  await expect(sec.page.locator('#main thead')).not.toContainText('Valor da hora');
+  await expect(sec.page.locator('#main thead')).not.toContainText('A pagar');
+  await expect(sec.page.locator('[data-vh]')).toHaveCount(0);
+  await expect(sec.page.locator('#main')).not.toContainText('R$');
+  await sec.page.locator('[data-a=adExtrato]').first().click();
+  await expect(sec.page.locator('#mf')).toContainText('Aulas dadas');
+  await expect(sec.page.locator('#mf')).not.toContainText('Valor da hora');
+  expect(await sec.page.evaluate(() => window.__lidos)).not.toContain('remuneracao');
+  expect(await sec.page.evaluate(() => window.__negados)).toEqual([]);
+  expect(sec.erros).toEqual([]);
+  await sec.ctx.close();
+
+  // Administrador (proprietário): vê e altera os valores
+  const adm = await abrir(true);
+  await expect(adm.page.locator('#main thead')).toContainText('Valor da hora');
+  await expect(adm.page.locator('#main thead')).toContainText('A pagar');
+  await expect(adm.page.locator('[data-vh]').first()).toHaveValue(String(store.remuneracao.find(r => r.id === store.educadores.slice().sort((a, b) => a.nome.localeCompare(b.nome))[0].id).valorHora));
+  expect(await adm.page.evaluate(() => window.__lidos)).toContain('remuneracao');
+  expect(adm.erros).toEqual([]);
+  await adm.ctx.close();
 });
