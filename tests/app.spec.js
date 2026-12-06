@@ -301,3 +301,47 @@ test('reposição oferece turmas do nível do aluno ou acima, com filtros', asyn
   const horas = await page.$$eval('#raTab tbody tr td:nth-child(3)', t => t.map(x => x.textContent));
   for (const h of horas) expect(h >= '18:00').toBe(true);
 });
+
+test('aviso de falta libera a vaga para reposição e gera crédito', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  const db = await dados(page);
+  const k = db.contratos.find(x => x.situacao === 'Assinado' && x.turma);
+  await ir(page, 'aluno-' + k.aluno);
+  await page.click('[data-a=avisoFalta]');
+  const aula = await page.locator('#mf [name=aula] option').first().getAttribute('value');
+  const [tid, dia] = [aula.slice(0, aula.lastIndexOf('_')), aula.slice(aula.lastIndexOf('_') + 1)];
+  // vagas livres = vagas da turma − matriculados + quem avisou falta − reposições agendadas
+  const vagas = async () => {
+    const j = await dados(page), t = j.turmas.find(x => x.id === tid), hoje = new Date().toISOString().slice(0, 10);
+    const mat = new Set(j.contratos.filter(c => c.turma === tid && c.situacao === 'Assinado' && (!c.termino || c.termino >= hoje)).map(c => c.aluno));
+    const f = j.frequencias.find(x => x.id === tid + '_' + dia) || {};
+    return (+t.vagas) - mat.size + Object.keys(f.aviso || {}).filter(a => mat.has(a)).length - Object.keys(f.rep || {}).length;
+  };
+  const antes = await vagas();
+  await page.fill('#mf [name=motivo]', 'Viagem');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Aviso registrado');
+  expect(await vagas()).toBe(antes + 1);
+
+  await ir(page, 'reposicoes');
+  await expect(page.locator('#main tbody')).toContainText('Falta avisada (Viagem)');
+
+  // na chamada daquela aula o aluno já vem como J, com o motivo
+  await ir(page, 'frequencia');
+  await page.fill('[data-set="fr.d"]', dia);
+  await page.dispatchEvent('[data-set="fr.d"]', 'change');
+  await expect(page.locator('#main tbody')).toContainText('avisaram');
+  await page.click(`[data-a=frNova][data-t="${tid}"]`);
+  const row = page.locator('#frList .frrow', { hasText: 'avisou falta' });
+  await expect(row.locator('input[value=J]')).toBeChecked();
+  await expect(row.locator('.jus')).toHaveValue('Viagem');
+  await page.click('[data-x]');
+
+  // cancelar o aviso devolve a vaga
+  await ir(page, 'reposicoes');
+  await page.click('[data-a=avisoDesfazer]');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Aviso cancelado');
+  expect(await vagas()).toBe(antes);
+  expect(erros).toEqual([]);
+});
