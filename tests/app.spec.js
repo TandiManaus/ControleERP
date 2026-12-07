@@ -675,12 +675,22 @@ test('Proprietário define perfis; Administrador vê os valores e perde ao volta
   await expect(adm.page.locator('#uniName')).toContainText('Administrador');
   await expect(adm.page.locator('#main thead')).toContainText('Valor da hora');
   await expect(adm.page.locator('#main thead')).toContainText('A pagar');
-  await expect(adm.page.locator('[data-vh]')).toHaveCount(0);
-  await expect(adm.page.locator('#main')).toContainText('R$ 123,00');
+  await expect(adm.page.locator(`[data-vh="${eid}"]`)).toHaveValue('123');
   expect(await adm.page.evaluate(() => window.__lidos)).toContain('remu/u_sec');
+  // Administrador também altera o valor: vai para a cópia dele, e o Proprietário aplica no cadastro
+  const vh2 = adm.page.locator(`[data-vh="${eid}"]`);
+  await vh2.fill('150');
+  await vh2.dispatchEvent('change');
+  await expect(aviso(adm.page)).toContainText('Valor salvo');
+  expect(await adm.page.evaluate(e => window.__S.remu.get('u_sec').alt[e].v, eid)).toBe(150);
   expect(await adm.page.evaluate(() => window.__negados)).toEqual([]);
   expect(adm.erros).toEqual([]);
+  const estadoAdm = await adm.page.evaluate(() => Object.fromEntries(Object.entries(window.__S).map(([c, m]) => [c, [...m.values()]])));
   await adm.ctx.close();
+  const donoM = await abrirComo(browser, estadoAdm, { nivel: 'proprietario', uid: 'u_dono' }, 'aulas-dadas');
+  await expect.poll(() => donoM.page.evaluate(e => window.__S.remuneracao.get(e).valorHora, eid)).toBe(150);
+  await expect.poll(() => donoM.page.evaluate(e => window.__S.remu.get('u_sec').valores[e], eid)).toBe(150);
+  await donoM.ctx.close();
 
   // Outro Editor sem perfil definido não consegue ler a cópia de ninguém
   const fin = await abrirComo(browser, estado, { nivel: 'editor', uid: 'u_fin' });
