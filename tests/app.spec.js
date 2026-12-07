@@ -872,6 +872,7 @@ test('calendário de módulo: datas da semana e reserva de locação no espaço 
   const d = await dados(page);
   const pn = d.modulos.find(m => m.nome === 'Ponta Negra');
   await ir(page, 'calmod');
+  await page.click('[data-a=cmVis][data-v=semana]');
   await page.selectOption('#cmMod', pn.id);
   const antes = await page.locator('.wk .dh small').first().innerText();
   await page.click('[data-a=cmSem][data-n="1"]');
@@ -961,6 +962,7 @@ test('aula cancelada: registrar a locação na própria janela, com locatário e
   const d = await dados(page);
   const fc = d.frequencias.find(f => f.semAula && f.motivo === 'Chuva');
   await ir(page, 'calmod');
+  await page.click('[data-a=cmVis][data-v=semana]');
   await page.fill('[data-set="cm.w"]', fc.data);
   await page.dispatchEvent('[data-set="cm.w"]', 'change');
   await page.click(`.cl.cxl[data-t="${fc.turma}"][data-d="${fc.data}"]`);
@@ -978,5 +980,27 @@ test('aula cancelada: registrar a locação na própria janela, com locatário e
   // espaço em branco de dia passado também abre a locação
   await page.locator('.wk .wv.past:empty').first().click();
   await expect(page.locator('#mf h2')).toHaveText('Nova locação de quadra');
+  expect(erros).toEqual([]);
+});
+
+test('calendário: painel com as seis quadras das unidades, dia da semana com data e locação no espaço vazio', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  await ir(page, 'calmod');
+  await expect(page.locator('.wq .uh')).toHaveText(['Ponta Negra', 'ALOF']);
+  await expect(page.locator('.wq .qh2')).toHaveCount(6);
+  const tabs = await page.locator('.dtabs .btn').allInnerTexts();
+  expect(tabs).toHaveLength(6);
+  for (const t of tabs) expect(t.replace(/\s+/g, ' ')).toMatch(/^(Seg|Ter|Qua|Qui|Sex|Sáb) \d{2}\/\d{2}$/);
+  await page.locator('.dtabs .btn').nth(2).click();
+  await expect(page.locator('.dtabs .btn.pri')).toContainText(tabs[2].split(/\s/)[0]);
+  const cel = page.locator('.wq .wv:empty').last();
+  const q = await cel.getAttribute('data-q');
+  await cel.click();
+  await expect(page.locator('#mf [name=quadra]')).toHaveValue(q);
+  await expect(page.locator('#locInfo')).toContainText('livre');
+  await page.fill('#mf [name=nome]', 'Cliente Painel');
+  await page.click('#mf button.pri');
+  await expect(aviso(page)).toContainText('Locação reservada');
+  await expect(page.locator('.wq .cl.lc', { hasText: 'Cliente' })).toBeVisible();
   expect(erros).toEqual([]);
 });
