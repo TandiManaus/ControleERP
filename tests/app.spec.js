@@ -945,3 +945,28 @@ test('usuários: cadastro antes do acesso, vínculo pelo nome, professor só com
   await expect(fin.page.locator('#nav a')).toHaveCount(0);
   await fin.ctx.close();
 });
+
+test('aula cancelada: registrar a locação na própria janela, com locatário e forma de pagamento', async ({ page }) => {
+  const erros = await abrirComExemplo(page);
+  const d = await dados(page);
+  const fc = d.frequencias.find(f => f.semAula && f.motivo === 'Chuva');
+  await ir(page, 'calmod');
+  await page.fill('[data-set="cm.w"]', fc.data);
+  await page.dispatchEvent('[data-set="cm.w"]', 'change');
+  await page.click(`.cl.cxl[data-t="${fc.turma}"][data-d="${fc.data}"]`);
+  await page.click('[data-qa=locar]');
+  await expect(aviso(page)).toContainText('quem está locando');
+  await page.fill('#mf [name=ln]', 'João Locatário');
+  await page.selectOption('#mf [name=lf]', 'Pix');
+  await page.click('[data-qa=locar]');
+  await expect(aviso(page)).toContainText('registrada e paga');
+  await expect(page.locator('#mf .note')).toContainText('alugado para João Locatário');
+  const l = (await dados(page)).locacoes.find(x => x.nome === 'João Locatário');
+  expect(l.status).toBe('Paga'); expect(l.forma).toBe('Pix'); expect(l.aulaCanc).toBe(fc.turma); expect(l.data).toBe(fc.data);
+  await page.click('#mf [data-n]');
+  await expect(page.locator('.wk .cl.lc', { hasText: 'João' })).toBeVisible();
+  // espaço em branco de dia passado também abre a locação
+  await page.locator('.wk .wv.past:empty').first().click();
+  await expect(page.locator('#mf h2')).toHaveText('Nova locação de quadra');
+  expect(erros).toEqual([]);
+});
