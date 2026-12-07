@@ -644,13 +644,17 @@ test('Proprietário define perfis; Administrador vê os valores e perde ao volta
   const store = await baseGestao(browser);
   const dono = await abrirComo(browser, store, { nivel: 'proprietario', uid: 'u_dono' }, 'usuarios');
   const p = dono.page;
-  await expect(p.locator('#main h1')).toHaveText('Usuários e perfis');
-  const linha = n => p.locator('#main tbody tr', { hasText: n });
-  await expect(linha('Sônia').locator('select')).toHaveValue('Secretaria');
-  await expect(linha('Paula').locator('select')).toHaveCount(0);
-  await expect(linha('Paula')).toContainText('Educador');
-  await linha('Sônia').locator('select').selectOption('Administrador');
-  await expect(aviso(p)).toContainText('Administrador');
+  await expect(p.locator('#main h1')).toHaveText('Usuários e acessos');
+  // quem já acessou aparece em "Acessos sem cadastro"; o Proprietário cadastra com perfil Administrador
+  const solto = p.locator('#main ul.list li', { hasText: 'Sônia' });
+  await solto.locator('[data-a=acNovo]').click();
+  await expect(p.locator('#mf [name=nome]')).toHaveValue('Sônia Secretária');
+  await expect(p.locator('#mf [name=perfil]')).toHaveValue('Secretaria');
+  await p.selectOption('#mf [name=perfil]', 'Administrador');
+  await p.fill('#mf [name=email]', 'sonia@exemplo.com');
+  await p.click('#mf button.pri');
+  await expect(aviso(p)).toContainText('cadastrado');
+  await expect(p.locator('#main tbody tr', { hasText: 'Sônia' })).toContainText('Ativo');
   let S = await p.evaluate(() => ({ perfis: [...window.__S.perfis.values()], remu: [...(window.__S.remu || new Map()).values()], negados: window.__negados }));
   expect(S.negados).toEqual([]);
   expect(S.perfis.find(x => x.id === 'u_sec').perfil).toBe('Administrador');
@@ -687,8 +691,10 @@ test('Proprietário define perfis; Administrador vê os valores e perde ao volta
 
   // Proprietário volta o perfil para Secretaria: a cópia é apagada
   const dono2 = await abrirComo(browser, estado, { nivel: 'proprietario', uid: 'u_dono' }, 'usuarios');
-  await dono2.page.locator('#main tbody tr', { hasText: 'Sônia' }).locator('select').selectOption('Secretaria');
-  await expect(aviso(dono2.page)).toContainText('Secretaria');
+  await dono2.page.locator('#main tbody tr', { hasText: 'Sônia' }).locator('[data-a=acEdit]').click();
+  await dono2.page.selectOption('#mf [name=perfil]', 'Secretaria');
+  await dono2.page.click('#mf button.pri');
+  await expect(aviso(dono2.page)).toContainText('Cadastro atualizado');
   await expect.poll(() => dono2.page.evaluate(() => window.__S.remu.has('u_sec'))).toBe(false);
   await dono2.ctx.close();
 });
@@ -699,7 +705,7 @@ test('Editor com perfil Educador vê só o pedagógico', async ({ browser }) => 
   const ed = await abrirComo(browser, store, { nivel: 'editor', uid: 'u_sec' }, 'painel');
   await expect(ed.page.locator('#uniName')).toContainText('Educador');
   const menu = (await ed.page.locator('#nav a').allTextContents()).join('|');
-  for (const proibido of ['Cobranças', 'Clientes', 'Aulas dadas', 'Usuários e perfis']) expect(menu).not.toContain(proibido);
+  for (const proibido of ['Cobranças', 'Clientes', 'Aulas dadas', 'Usuários e acessos']) expect(menu).not.toContain(proibido);
   expect(menu).toContain('Frequência');
   await ed.ctx.close();
 });
@@ -828,7 +834,7 @@ test('quadras: tipo de uso, cancelar aula com motivo e alugar o horário liberad
   // cancelar a aula pelo painel, com motivo obrigatório
   await page.fill('[data-set="qd.d"]', dia);
   await page.dispatchEvent('[data-set="qd.d"]', 'change');
-  await page.click(`.qb[data-t="${t.id}"]`);
+  await page.click(`.qb[data-t="${t.id}"][data-d="${dia}"]`);
   await page.click('[data-qa=cancelar]');
   await expect(aviso(page)).toContainText('motivo');
   await page.fill('#mf [name=motivo]', 'Professor em curso');
@@ -845,7 +851,7 @@ test('quadras: tipo de uso, cancelar aula com motivo e alugar o horário liberad
   const l = (await dados(page)).locacoes.find(x => x.nome === 'Cliente Avulso');
   expect(l.aulaCanc).toBe(t.id); expect(l.hIni).toBe(t.hIni); expect(l.hFim).toBe(t.hFim);
   // não dá para desfazer o cancelamento com o horário alugado
-  await page.click(`.qb[data-t="${t.id}"]`);
+  await page.click(`.qb[data-t="${t.id}"][data-d="${dia}"]`);
   await page.click('[data-qa=desfazer]');
   await expect(aviso(page)).toContainText('alugado');
   expect(erros).toEqual([]);
@@ -892,4 +898,50 @@ test('backup: apagar tudo e recarregar o exemplo exige confirmação e troca os 
   expect(d.modulos.map(m => m.nome)).not.toContain('Sede Centro');
   expect(d.modulos.map(m => m.nome)).toEqual(expect.arrayContaining(['Ponta Negra', 'ALOF']));
   expect(erros).toEqual([]);
+});
+
+test('usuários: cadastro antes do acesso, vínculo pelo nome, professor só com as próprias turmas e bloqueio', async ({ browser }) => {
+  const store = await baseGestao(browser);
+  const edu = store.educadores[0];
+  const dono = await abrirComo(browser, store, { nivel: 'proprietario', uid: 'u_dono' }, 'usuarios');
+  const p = dono.page;
+  await expect(p.locator('#main')).toContainText('O que cada perfil pode fazer');
+  // cadastra a professora: vínculo automático com a conta de mesmo nome
+  await p.click('.hd [data-a=acNovo]');
+  await p.fill('#mf [name=nome]', 'Paula Professora');
+  await p.selectOption('#mf [name=perfil]', 'Educador');
+  await p.selectOption('#mf [name=educador]', edu.id);
+  await p.check('#mf [name=soMinhas]');
+  await p.click('#mf button.pri');
+  await expect.poll(() => p.evaluate(() => (window.__S.perfis.get('u_prof') || {}).educador)).toBe(edu.id);
+  // cadastra alguém que ainda não acessou
+  await p.click('.hd [data-a=acNovo]');
+  await p.fill('#mf [name=nome]', 'Novo Colaborador');
+  await p.click('#mf button.pri');
+  await expect(p.locator('#main tbody tr', { hasText: 'Novo Colaborador' })).toContainText('Aguardando');
+  // bloqueia o Fábio (cadastra pela lista de acessos sem cadastro e bloqueia)
+  await p.locator('#main ul.list li', { hasText: 'Fábio' }).locator('[data-a=acNovo]').click();
+  await p.click('#mf button.pri');
+  await p.locator('#main tbody tr', { hasText: 'Fábio' }).locator('[data-a=acBloq]').click();
+  await p.click('#mf button.pri');
+  await expect.poll(() => p.evaluate(() => (window.__S.perfis.get('u_fin') || {}).perfil)).toBe('Bloqueado');
+  expect(await p.evaluate(() => window.__negados)).toEqual([]);
+  const estado = await p.evaluate(() => Object.fromEntries(Object.entries(window.__S).map(([c, m]) => [c, [...m.values()]])));
+  expect(dono.erros).toEqual([]);
+  await dono.ctx.close();
+
+  // professora vê só as turmas dela
+  const prof = await abrirComo(browser, estado, { nivel: 'colaborador', uid: 'u_prof' }, 'frequencia');
+  await expect(prof.page.locator('#uniName')).toContainText('Educador');
+  const minhas = [...store.turmas.filter(t => !t.encerrada && t.educador === edu.id).map(t => t.id), ...store.frequencias.filter(f => f.prof === edu.id).map(f => f.turma)];
+  const vistas = await prof.page.evaluate(() => [...document.querySelectorAll('[data-t]')].map(e => e.dataset.t));
+  expect(vistas.length).toBeGreaterThan(0);
+  for (const t of new Set(vistas)) expect(minhas).toContain(t);
+  await prof.ctx.close();
+
+  // Fábio bloqueado
+  const fin = await abrirComo(browser, estado, { nivel: 'editor', uid: 'u_fin' }, 'painel');
+  await expect(fin.page.locator('#main')).toContainText('Acesso bloqueado');
+  await expect(fin.page.locator('#nav a')).toHaveCount(0);
+  await fin.ctx.close();
 });
